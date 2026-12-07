@@ -95,6 +95,20 @@ impl World {
         let prefix = home.join("prefix");
         let part = fixture(&home, "hive");
         publish::install(&prefix, &home, &[part], |_| Ok(())).unwrap();
+        // After a bounded diagnostic drain, the writer may still own the prefix.
+        // Start the service fixture only once installation has released it.
+        let lock = fs::File::open(prefix.join("lib/.hive-install.lock")).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            match lock.try_lock() {
+                Ok(()) => break,
+                Err(fs::TryLockError::WouldBlock) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                Err(error) => panic!("Fixture installation lock did not become available: {error}"),
+            }
+        }
+        lock.unlock().unwrap();
         let layout = Layout {
             home: home.clone(),
             config: home.join("config"),
