@@ -32,6 +32,26 @@ fn image(root: &Path) -> BTreeMap<PathBuf, (u64, u32, Vec<u8>)> {
     image
 }
 
+fn check_current_upgrade(root: &Path, dry_run: bool) {
+    // The CLI owns the offline locks in a separate process. Concurrent tests
+    // can otherwise fork while the dry run holds them and delay their release.
+    let mut command = support::command(cli_binary());
+    command
+        .arg("--state-dir")
+        .arg(root)
+        .args(["state", "upgrade"]);
+    if dry_run {
+        command.arg("--dry-run");
+    }
+    let output = command.output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["status"], "current");
+    assert_eq!(report["dry_run"], dry_run);
+    assert_eq!(report["steps"], json!([]));
+    assert_eq!(report["backups"], json!([]));
+}
+
 #[test]
 fn synthetic_release_corpus_keeps_bindings_artifacts_and_delivers_queued_input_once() {
     let mut f = Harness::new();
@@ -79,12 +99,9 @@ fn synthetic_release_corpus_keeps_bindings_artifacts_and_delivers_queued_input_o
     fs::remove_file(attachment).unwrap();
     f.shutdown();
 
-    let state = State::new(f.root.clone()).unwrap();
     let before = image(&f.root);
     for dry_run in [true, false] {
-        let report = state.upgrade(dry_run).unwrap();
-        assert_eq!(report.status, "current");
-        assert!(report.steps.is_empty() && report.backups.is_empty());
+        check_current_upgrade(&f.root, dry_run);
         assert_eq!(image(&f.root), before, "upgrade changed current corpus");
     }
     f.start();
