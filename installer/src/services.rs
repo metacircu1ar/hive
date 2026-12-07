@@ -197,13 +197,6 @@ impl Lifecycle for Services {
 /// A loaded daemon will be restarted at publication. If its on-disk state needs
 /// an offline migration, leave the current service running and the pointer intact.
 fn check_restart_format(spec: &Spec, staged: &Path) -> Result<()> {
-    let ("hive", [_, state]) = (spec.scope.product.as_str(), spec.scope.paths.as_slice()) else {
-        return Ok(());
-    };
-    let Some(marker) = files::json::<hive_input::compatibility::Marker>(&state.join("format"))?
-    else {
-        return Ok(());
-    };
     #[derive(serde::Deserialize)]
     struct Identity {
         formats: Vec<Format>,
@@ -213,6 +206,21 @@ fn check_restart_format(spec: &Spec, staged: &Path) -> Result<()> {
         name: String,
         current: u32,
     }
+    let ("hive", [_, state]) = (spec.scope.product.as_str(), spec.scope.paths.as_slice()) else {
+        return Ok(());
+    };
+    let Some(marker) = files::json::<hive_input::compatibility::Marker>(&state.join("format"))?
+    else {
+        let mut entries = match fs::read_dir(state) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error.into()),
+        };
+        if entries.next().transpose()?.is_some() {
+            return Err("The loaded Hive service has a nonempty state directory without a format marker. Keep the original service and state directory for inspection.".into());
+        }
+        return Ok(());
+    };
     let executable = staged.join("bin/hivectl");
     let output = crate::native::capture(
         executable
@@ -231,7 +239,7 @@ fn check_restart_format(spec: &Spec, staged: &Path) -> Result<()> {
         .find(|format| format.name == "state")
         .ok_or("Staged Hive did not report its state format")?;
     if target.current != marker.format {
-        return Err("The loaded Hive service uses a different state format. Stop it with the installed hivectl service stop, install with --no-setup, and inspect hivectl state upgrade --dry-run before restarting the service. Use the service's original --config and --state-dir.".into());
+        return Err("The loaded Hive service uses a different state format. Stop it with the installed hivectl service stop, install with --no-setup, and inspect hivectl state upgrade --dry-run before restarting the service. Use the original --config and --state-dir for service commands, and only --state-dir for state upgrade.".into());
     }
     Ok(())
 }

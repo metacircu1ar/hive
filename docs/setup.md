@@ -411,8 +411,9 @@ Do not start a second manual instance over an owned running service.
 
 **Upgrading an existing Hive 0.1.0 service to 0.2.0** requires an offline state
 upgrade. Use the original configuration, state directory, prefix and variant for
-each command. With custom paths, pass `--config` and `--state-dir` before the
-`hivectl` subcommand.
+each command. For service and daemon commands with custom paths, pass `--config`
+and `--state-dir` before the subcommand. For `state upgrade`, pass only
+`--state-dir`.
 
 1. With the old executable, run `hivectl service stop` for each owned Hive
    service. For manually started daemons, run `hivectl daemon stop`.

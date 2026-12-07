@@ -3,7 +3,7 @@ use super::{
     AsFd, AsRawFd, BorrowedFd, Command, Error, HashMap, Outbox, Pipes, Result, Rpc, Stdio, os,
 };
 use crate::launch::{self, LauncherCache};
-use crate::runtime::provider::{Backend, claude::Codec};
+use crate::runtime::provider::{Backend, antigravity::PreparedLaunch, claude::Codec};
 use std::os::fd::RawFd;
 
 // The launcher descriptor map uses a negative slot for an absent inherited descriptor.
@@ -42,35 +42,7 @@ impl Rpc {
             Backend::Codex | Backend::Antigravity(_) => None,
         };
         let acp = match &mut backend {
-            Backend::Antigravity(config) => {
-                if let Some(permit) = &config.permit {
-                    let reads = permit.check(
-                        std::path::Path::new(cmd.get_program()),
-                        &config.model,
-                        &config.effort,
-                    )?;
-                    std::sync::Arc::make_mut(config).workspace_read = reads;
-                }
-                let binary = launcher.executable()?;
-                // Keep the native cwd stable across provider restarts. It contains no user project.
-                let workspace = cmd
-                    .get_current_dir()
-                    .ok_or_else(super::protocol)?
-                    .join("acp-workspace");
-                crate::state::directory(&workspace)?;
-                if std::fs::read_dir(&workspace)
-                    .map_err(Error::state_io_from)?
-                    .next()
-                    .transpose()
-                    .map_err(Error::state_io_from)?
-                    .is_some()
-                {
-                    return Err(crate::state::unsafe_state());
-                }
-                let hook =
-                    crate::runtime::provider::antigravity::Codec::prepare_hook(&mut cmd, &binary)?;
-                Some((config.clone(), binary, hook, workspace))
-            }
+            Backend::Antigravity(config) => Some(PreparedLaunch::new(launcher, &mut cmd, config)?),
             _ => None,
         };
         let mut claude = configure_backend(launcher, &mut cmd, backend)?;
@@ -87,15 +59,8 @@ impl Rpc {
             .collect();
         let child = launch::spawn(launcher, &cmd, true, &descriptors, |pid| {
             authorize(pid)?;
-            if let Some((config, _, _, _)) = &acp
-                && let Some(permit) = &config.permit
-                && permit.check(
-                    std::path::Path::new(cmd.get_program()),
-                    &config.model,
-                    &config.effort,
-                )? != config.workspace_read
-            {
-                return Err(crate::config::Provider::acp_unverified());
+            if let Some(prepared) = &acp {
+                prepared.authorize(std::path::Path::new(cmd.get_program()))?;
             }
             if let Some(capability) = &capability {
                 capability.check_launch()?;
@@ -112,19 +77,16 @@ impl Rpc {
         let stderr = child.stderr.take().expect("provider stderr is piped");
         let mut rpc = Self::from_pipes(claude, child, stdout, stderr);
         rpc.configure_pipes()?;
-        if let Some((config, binary, hook, workspace)) = acp {
+        if let Some(prepared) = acp {
             let transport = crate::process::acp::Transport::hosted(
                 rpc.pipes.child.stdin.as_ref().ok_or_else(super::protocol)?,
                 &rpc.pipes.stdout,
                 &rpc.pipes.stderr,
             )?;
             rpc.antigravity = Some(Box::new(crate::runtime::provider::antigravity::Codec::new(
-                config,
+                prepared,
                 transport,
-                binary,
-                hook,
                 rpc.pid(),
-                workspace,
             )?));
         }
         Ok(rpc)

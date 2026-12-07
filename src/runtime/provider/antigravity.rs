@@ -2,6 +2,7 @@
 mod bridge;
 mod hosted;
 mod human;
+mod launch;
 mod policy;
 mod prompt;
 
@@ -15,6 +16,7 @@ use crate::{
     runtime::provider::protocol::outgoing,
 };
 use bridge::Bridge;
+pub(super) use launch::PreparedLaunch;
 pub(crate) use policy::Config;
 use serde_json::{Value, json};
 use std::{
@@ -81,13 +83,16 @@ pub(crate) struct Codec {
 }
 impl Codec {
     pub(in crate::runtime::provider) fn new(
-        config: Arc<Config>,
+        prepared: PreparedLaunch,
         native: Transport,
-        binary: PathBuf,
-        mut hook: Bridge,
         provider: u32,
-        native_workspace: PathBuf,
     ) -> Result<Self> {
+        let PreparedLaunch {
+            config,
+            binary,
+            mut hook,
+            native_workspace,
+        } = prepared;
         hook.bind(provider);
         Ok(Self {
             native_workspace,
@@ -115,14 +120,6 @@ impl Codec {
             unresolved_open: false,
             sealed: false,
         })
-    }
-    pub(in crate::runtime::provider) fn prepare_hook(
-        cmd: &mut std::process::Command,
-        binary: &Path,
-    ) -> Result<Bridge> {
-        let mut bridge = Bridge::new(binary.to_owned(), 0)?;
-        bridge.configure_hook(cmd);
-        Ok(bridge)
     }
     pub(crate) fn authenticate(&mut self, method: AuthMethod, _home: &Path) -> Result<()> {
         if method != AuthMethod::Subscription || self.authenticated() {
