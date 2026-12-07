@@ -48,13 +48,17 @@ pub enum OperationKind {
     Status,
     Models,
     SteeringCanary,
+    AntigravityCanary,
     Login,
     Recover,
     Prune,
 }
 impl OperationKind {
     pub(super) fn is_reader(self) -> bool {
-        matches!(self, Self::Status | Self::Models | Self::SteeringCanary)
+        matches!(
+            self,
+            Self::Status | Self::Models | Self::SteeringCanary | Self::AntigravityCanary
+        )
     }
 }
 

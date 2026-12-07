@@ -51,6 +51,7 @@ fn configure_runtime(f: &Harness, settings: Value, other: bool) {
                     method: Method::Subscription,
                     api_key_env: None,
                     api_key_file: None,
+                    adc: None,
                 },
             )
             .unwrap();
@@ -73,6 +74,7 @@ macro_rules! provider_matrix {
     };
 }
 
+mod antigravity;
 mod approvals;
 mod attach;
 mod attachments;

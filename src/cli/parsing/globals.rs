@@ -8,6 +8,7 @@ pub(super) const GLOBALS: &[(&str, &str)] = &[
     ("state_dir", "--state-dir"),
     ("codex_bin", "--codex-bin"),
     ("claude_bin", "--claude-bin"),
+    ("agy_bin", "--agy-bin"),
     ("probe_timeout", "--probe-timeout"),
     ("login_timeout", "--login-timeout"),
     ("managed_service", "--managed-service"),
@@ -30,8 +31,8 @@ pub(in crate::cli) fn removal(flags: &[&'static str], purge: bool) -> crate::err
         let expected = match flag {
             "--config" | "--state-dir" if purge => continue,
             "--config" | "--state-dir" => "use --uninstall --purge, or omit this scope option",
-            "--codex-bin" | "--claude-bin" | "--probe-timeout" | "--login-timeout"
-            | "--managed-service" => "omit this setup option with --uninstall",
+            "--codex-bin" | "--claude-bin" | "--agy-bin" | "--probe-timeout"
+            | "--login-timeout" | "--managed-service" => "omit this setup option with --uninstall",
             _ => {
                 return Err(crate::error::Error::internal_error(
                     "Unclassified setup global.",
@@ -81,7 +82,7 @@ pub(in crate::cli) fn consumes(path: &str, argument: &str) -> bool {
                 )
         }
         "state_dir" => !matches!(path, "version" | "config check"),
-        "codex_bin" | "claude_bin" => {
+        "codex_bin" | "claude_bin" | "agy_bin" => {
             auth_probe
                 || matches!(
                     path,
@@ -148,9 +149,13 @@ pub(super) fn explicit_provider(matches: &ArgMatches) -> Option<&'static str> {
     while let Some((_, child)) = selected.subcommand() {
         selected = child;
     }
-    [("codex_bin", "--codex-bin"), ("claude_bin", "--claude-bin")]
-        .into_iter()
-        .find_map(|(id, flag)| {
-            (selected.value_source(id) == Some(ValueSource::CommandLine)).then_some(flag)
-        })
+    [
+        ("codex_bin", "--codex-bin"),
+        ("claude_bin", "--claude-bin"),
+        ("agy_bin", "--agy-bin"),
+    ]
+    .into_iter()
+    .find_map(|(id, flag)| {
+        (selected.value_source(id) == Some(ValueSource::CommandLine)).then_some(flag)
+    })
 }

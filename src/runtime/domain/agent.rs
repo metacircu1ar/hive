@@ -14,6 +14,12 @@ pub(crate) type PublicAgent = Agent<CombCapability, Vec<String>, crate::options:
 /// The public agent identity without the heavy status-only documents.
 pub(crate) struct ListedAgent(PublicAgent);
 impl ListedAgent {
+    pub(crate) fn require_v1(
+        &self,
+        view: crate::runtime::legacy::View,
+    ) -> crate::error::Result<()> {
+        view.agent(&self.0.profile, &self.0.id, self.0.tool_catalog)
+    }
     pub(crate) fn new(mut agent: PublicAgent) -> Self {
         // Page budgets cover serialized fields only. Release omitted allocations
         // before retaining the row; clearing a String would keep its capacity.
@@ -24,6 +30,7 @@ impl ListedAgent {
         agent.native_usage = None;
         agent.profile.api_key_env = None;
         agent.profile.api_key_file = None;
+        agent.profile.adc = None;
         Self(agent)
     }
 }

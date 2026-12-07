@@ -1,5 +1,6 @@
 //! Approval history uses the same transaction and reader snapshots as messaging.
 use crate::runtime::api::{self, events};
+mod native;
 mod queries;
 #[cfg(test)]
 mod sizing_tests;
@@ -56,6 +57,7 @@ impl Queries {
                 while let Some(row) = rows.next_with(|r| {
                     let created_at = timestamp(r, 7)?;
                     Ok(ApprovalSummary {
+                        native_delivery: r.get(10)?,
                         id: r.get(0)?,
                         agent_id: r.get(1)?,
                         role: r.get(2)?,
@@ -184,7 +186,24 @@ fn json_column(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<Value>> {
         .transpose()
 }
 fn approval_row(row: &Row<'_>) -> rusqlite::Result<Approval> {
+    use crate::approvals::{NativeDelivery, NativePermission, NativeRequestId};
+    let native_permission = match row.get::<_, Option<NativeDelivery>>(18)? {
+        None => None,
+        Some(delivery) => {
+            let text: String = row.get(17)?;
+            let request: NativeRequestId = serde_json::from_str(&text).map_err(|cause| {
+                rusqlite::Error::FromSqlConversionFailure(17, Type::Text, Box::new(cause))
+            })?;
+            Some(NativePermission {
+                process: row.get(15)?,
+                session: row.get(16)?,
+                request,
+                delivery,
+            })
+        }
+    };
     Ok(Approval {
+        native_permission,
         id: row.get(0)?,
         agent_id: row.get(1)?,
         execution: row.get(2)?,

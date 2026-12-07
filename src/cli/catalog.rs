@@ -87,6 +87,13 @@ pub(super) const COMMANDS: &[(&str, &[&str])] = &[
         &["hivectl options catalog --provider codex --model gpt-6-luna"],
     ),
     (
+        "verify-antigravity",
+        &[
+            "hivectl verify-antigravity --auth gemini-main --capability transport",
+            "hivectl verify-antigravity --auth gemini-main --capability hosted-tools --live --model gemini-4-hydrogen --effort low",
+        ],
+    ),
+    (
         "verify-steering",
         &["hivectl verify-steering --auth claude-main --model sonnet --effort low"],
     ),

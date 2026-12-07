@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn hosted_comb_catalog_golden() {
         for reviewer in [false, true] {
-            let catalog = tools(hive_input::compatibility::Exact, Some(reviewer));
+            let catalog = tools(crate::compatibility::AgentCatalog::CURRENT, Some(reviewer));
             let comb_tools = catalog
                 .as_array()
                 .unwrap()

@@ -18,9 +18,11 @@ mod daemon;
 pub(crate) mod domain;
 pub(crate) mod features;
 mod hub;
+mod legacy;
 pub(crate) mod limits;
 pub(crate) mod live;
 use crate::locks;
+pub(crate) mod antigravity_canary;
 mod models;
 mod owned_thread;
 mod owner;
@@ -33,7 +35,7 @@ mod scheduler;
 mod steering_canary;
 mod store;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 mod tool_registry;
 pub(crate) use steering_canary::{
     Verification, validate_selection as validate_steering_selection, verify,
@@ -47,8 +49,8 @@ mod protocol_corpus_support;
 pub(crate) use binaries::{Binaries, ProviderSelection};
 pub(crate) use core::Core;
 pub(crate) use daemon::{daemon_configuration, logging_configuration, serve, validate_logging};
-pub(crate) use store::check_existing_format;
 pub use store::{CompactPreview, CompactResult, compact, compact_preview};
+pub(crate) use store::{check_existing_format, decode_agent};
 
 use client::invalid_request;
 pub use client::{client, response, socket_path};

@@ -10,7 +10,7 @@ const SETUP: &str = "Setup values also come from answers files; the resolved pla
 pub(super) const ROWS: &[Row] = &[
     (
         "@global",
-        "config state_dir codex_bin claude_bin",
+        "config state_dir codex_bin claude_bin agy_bin",
         Deferred(PATH),
     ),
     ("@global", "probe_timeout login_timeout", Reject("bad")),
@@ -54,7 +54,11 @@ pub(super) const ROWS: &[Row] = &[
         Reject(""),
     ),
     ("messages", "before limit", Reject("bad")),
-    ("models|verify-steering", "auth", Reject("")),
+    (
+        "models|verify-steering|verify-antigravity",
+        "auth",
+        Reject(""),
+    ),
     ("output", "id", Reject("bad-uuid")),
     ("output", "offset limit", Reject("bad")),
     ("read", "after limit", Reject("bad")),
@@ -83,7 +87,12 @@ pub(super) const ROWS: &[Row] = &[
     ),
     ("set-auth", "auth", Reject("")),
     ("set-name|spawn", "name", Reject("")),
-    ("verify-steering", "model effort", Reject("")),
+    ("verify-antigravity", "capability", Reject("bad")),
+    (
+        "verify-steering|verify-antigravity",
+        "model effort",
+        Reject(""),
+    ),
     ("options catalog", "provider", Reject("bad")),
     ("options catalog", "model", Reject("")),
     ("spawn|set-options", "native_config", Deferred(PATH)),
@@ -104,7 +113,7 @@ pub(super) const ROWS: &[Row] = &[
     ),
     (
         "setup",
-        "codex_model claude_model codex_effort claude_effort",
+        "codex_model claude_model antigravity_model codex_effort claude_effort antigravity_effort",
         Reject(""),
     ),
     (
@@ -114,7 +123,7 @@ pub(super) const ROWS: &[Row] = &[
     ),
     (
         "setup",
-        "codex_profile claude_profile service_path",
+        "codex_profile claude_profile antigravity_profile service_path",
         Deferred(SETUP),
     ),
     (

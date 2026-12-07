@@ -52,6 +52,12 @@ pub struct Generation {
     pub repair_owner: Option<super::ProcessIdentity>,
 }
 impl Generation {
+    pub(crate) fn awaiting_renewal(&self) -> bool {
+        self.binding.profile.provider == crate::config::Provider::Antigravity
+            && self.replaces.is_some()
+            && !self.authenticated
+    }
+
     pub(in crate::state) fn new(
         binding: Binding,
         name: &str,

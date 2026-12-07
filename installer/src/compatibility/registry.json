@@ -9,6 +9,11 @@
         "fingerprint": "5761297838abf942402b73326eca91af2faea4b145fcbed7cd6353d5522f0288",
         "number": 1,
         "product_version": "0.1.0"
+      },
+      {
+        "fingerprint": "5761297838abf942402b73326eca91af2faea4b145fcbed7cd6353d5522f0288",
+        "number": 1,
+        "product_version": "0.2.0"
       }
     ]
   }

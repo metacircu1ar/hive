@@ -16,7 +16,7 @@ pub(crate) struct AgentBuilder(Agent);
 impl AgentBuilder {
     pub fn new(id: &str) -> Self {
         Self(Agent {
-            tool_catalog: hive_input::compatibility::Exact,
+            tool_catalog: crate::compatibility::AgentCatalog::CURRENT,
             id: id.into(),
             comb: None,
             mcp_servers: crate::config::McpServers::default(),
@@ -50,6 +50,7 @@ impl AgentBuilder {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
             model: "mock".into(),
             effort: "low".into(),

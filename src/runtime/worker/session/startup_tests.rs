@@ -10,6 +10,7 @@ fn startup_guidance_distinguishes_claude_private_tasks_from_codex_delegation() {
     for provider in [
         crate::config::Provider::Codex,
         crate::config::Provider::Claude,
+        crate::config::Provider::Antigravity,
     ] {
         let mut a = agent();
         a.profile.provider = provider;
@@ -23,6 +24,9 @@ fn startup_guidance_distinguishes_claude_private_tasks_from_codex_delegation() {
         assert!(prompt.contains("hive_ask"));
         assert!(prompt.find("ROLE_INSTRUCTIONS").unwrap() < prompt.find("SAVED_HANDOFF").unwrap());
         match provider {
+            crate::config::Provider::Antigravity => {
+                assert!(prompt.contains("Native Antigravity agents are disabled"));
+            }
             crate::config::Provider::Codex => {
                 assert!(prompt.contains("Native Codex subagents are disabled"));
                 assert!(!prompt.contains("you may use Claude"));

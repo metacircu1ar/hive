@@ -34,7 +34,7 @@ impl Core {
         let mut ids = HashSet::new();
         for (index, item) in items.iter().enumerate() {
             let operation = item
-                .operation()
+                .operation_for(envelope)
                 .map_err(|error| batch::at_index(error, index))?;
             distinct_outer_id(&operation, request_id)
                 .map_err(|error| batch::at_index(error, index))?;

@@ -156,7 +156,22 @@ fn purge_recursive_traverses_tombstones_and_rejects_live_independent_descendants
         2
     );
     ended(&c, "remaining", Some("middle")); // Fixture for later cleanup via a tombstoned root.
-    assert_eq!(purge(&mut c, "root", true)["selected_agents"], 1);
+    for dry_run in [true, false] {
+        let request = RequestEnvelope::new(
+            json!({"op":"purge","target":"root","recursive":true,"dry_run":dry_run}),
+        )
+        .with_control_protocol(Some(1));
+        let legacy = c
+            .dispatch(
+                &crate::runtime::caller::Caller::Human,
+                "cleanup-from-tombstone",
+                &request,
+                &crate::runtime::core::preflight::Facts::default(),
+            )
+            .map(crate::api::value)
+            .unwrap();
+        assert_eq!(legacy["selected_agents"], 1);
+    }
     assert_eq!(purge(&mut c, "root", true)["selected_agents"], 0);
 }
 

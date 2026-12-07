@@ -206,6 +206,9 @@ impl Rpc {
                 return Ok(false);
             }
         }
+        if let Some(codec) = &mut self.antigravity {
+            return codec.close_session(thread);
+        }
         if self.claude.is_some() {
             // Pending control receipts and shell completion are drained once,
             // after the shared turn lifecycle settles and admission is sealed.
@@ -334,6 +337,10 @@ impl Rpc {
         // Before any input, initialization metadata failure cannot leave task
         // work behind. This live proof is never reconstructed for an old record.
         // Final draining may observe execution evidence and veto the exception.
+        let acp_clean = self
+            .antigravity
+            .as_ref()
+            .is_none_or(|codec| codec.quiescent());
         let drained = self.claude.is_none()
             || (self.pipes.stdout_eof
                 && self.pipes.stderr_eof
@@ -348,6 +355,7 @@ impl Rpc {
         // Every Claude pre-input exit uses the complete live proof, even if an
         // earlier ordinary quiescence snapshot succeeded before the final drain.
         let quiescent = quiescent
+            && acp_clean
             && !self.claude_before_input()
             && drained
             && !self.protocol_uncertain
@@ -411,6 +419,9 @@ impl Rpc {
             self.cleanup_error("quiesce", &error);
             false
         });
+        if let Some(codec) = &mut self.antigravity {
+            codec.close_input();
+        }
         self.pipes.child.stdin.take();
         let ExitAttempt { mut method, exited } = self.stop_after_eof();
         if let Err(error) = &exited {

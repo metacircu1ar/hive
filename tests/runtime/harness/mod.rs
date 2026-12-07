@@ -35,6 +35,10 @@ impl Harness {
         self.start_command(command);
     }
     fn start_command(&mut self, mut command: std::process::Command) {
+        let acp = self.tmp.path().join("agy");
+        if acp.exists() {
+            command.arg("--agy-bin").arg(acp);
+        }
         self.daemon = Some(support::ChildGuard::new(
             command
                 .arg("--config")
@@ -193,11 +197,12 @@ impl Harness {
             method: Method::Subscription,
             api_key_env: None,
             api_key_file: None,
+            adc: None,
         };
-        let name = if provider == Provider::Codex {
-            "main"
-        } else {
-            "claude"
+        let name = match provider {
+            Provider::Codex => "main",
+            Provider::Claude => "claude",
+            Provider::Antigravity => "gemini",
         };
         let binding = state.lookup(name, &profile).unwrap().unwrap();
         binding.directory.join("provider")
@@ -355,6 +360,7 @@ impl Harness {
             method: Method::Subscription,
             api_key_env: None,
             api_key_file: None,
+            adc: None,
         };
         let binding = state.lookup("main", &profile).unwrap().unwrap();
         let report = serde_json::to_value(state.recovery_report(&binding).unwrap()).unwrap();

@@ -47,8 +47,35 @@ impl<'de> Deserialize<'de> for ApprovalCursor {
     }
 }
 
+domain_enum!(NativeDelivery {
+    Pending => "pending",
+    Sent => "sent",
+    Uncertain => "uncertain",
+    Invalidated => "invalidated",
+});
+
+/// Native IDs are tagged by their JSON representation. The string "7" and
+/// the integer 7 identify different in-flight permission requests.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(untagged)]
+pub(crate) enum NativeRequestId {
+    Integer(i64),
+    String(String),
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NativePermission {
+    pub process: String,
+    pub session: String,
+    pub request: NativeRequestId,
+    pub delivery: NativeDelivery,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Approval {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_permission: Option<NativePermission>,
     pub id: String,
     pub agent_id: String,
     pub execution: String,
@@ -69,6 +96,8 @@ pub(crate) struct Approval {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ApprovalSummary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_delivery: Option<NativeDelivery>,
     pub id: String,
     pub agent_id: String,
     #[serde(deserialize_with = "serde::Deserialize::deserialize")]
@@ -112,6 +141,6 @@ pub(crate) struct RespondResponse {
     pub approval_id: String,
     pub state: ApprovalState,
     pub action: ApprovalAction,
-    pub message_id: String,
+    pub message_id: Option<String>,
     pub recipient: String,
 }

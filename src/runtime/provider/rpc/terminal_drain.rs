@@ -16,7 +16,7 @@ impl Rpc {
     /// Called before the local interrupt, including the natural-completion race.
     /// Raw process shutdown deliberately does not arm an observation window.
     pub(crate) fn arm_terminal_drain(&mut self, thread: &str, turn: &str) -> Result<()> {
-        if self.claude.is_some() {
+        if self.claude.is_some() || self.antigravity.is_some() {
             return Ok(());
         }
         let state = self.threads.get_mut(thread).ok_or_else(protocol)?;

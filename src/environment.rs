@@ -39,14 +39,24 @@ pub(crate) fn child_environment(
         home.as_os_str().to_owned()
     };
     environment.insert("HOME".into(), process_home);
-    environment.insert(
-        match provider {
-            Provider::Codex => "CODEX_HOME",
-            Provider::Claude => "CLAUDE_CONFIG_DIR",
+    match provider {
+        Provider::Codex => {
+            environment.insert("CODEX_HOME".into(), home.into());
         }
-        .into(),
-        home.as_os_str().to_owned(),
-    );
+        Provider::Claude => {
+            environment.insert("CLAUDE_CONFIG_DIR".into(), home.into());
+        }
+        Provider::Antigravity => {
+            for (name, directory) in [
+                ("XDG_CONFIG_HOME", ".config"),
+                ("XDG_DATA_HOME", ".local/share"),
+                ("XDG_STATE_HOME", ".local/state"),
+                ("XDG_CACHE_HOME", ".cache"),
+            ] {
+                environment.insert(name.into(), home.join(directory).into());
+            }
+        }
+    }
     if provider == Provider::Claude {
         environment.insert(
             "ANTHROPIC_CONFIG_DIR".into(),
@@ -104,6 +114,7 @@ pub(crate) fn command(binary: &Path, provider: Provider, home: &Path, work: &Pat
         Provider::Claude => {
             command.args(["--setting-sources", ""]);
         }
+        Provider::Antigravity => {}
     }
     command
 }
@@ -203,6 +214,36 @@ fn inherited_key(key: &OsStr) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn antigravity_uses_a_private_home_and_does_not_inherit_credentials() {
+        let home = Path::new("/private/profile");
+        let values = [
+            "HOME",
+            "CODEX_HOME",
+            "GOOGLE_APPLICATION_CREDENTIALS",
+            "GEMINI_API_KEY",
+            "XDG_CONFIG_HOME",
+        ]
+        .into_iter()
+        .map(|key| EnvironmentVariable {
+            key: key.into(),
+            value: "unrelated".into(),
+        });
+        let environment = child_environment(Provider::Antigravity, home, values);
+        assert_eq!(environment[OsStr::new("HOME")], home.as_os_str());
+        assert_eq!(
+            environment[OsStr::new("XDG_CONFIG_HOME")],
+            home.join(".config").as_os_str()
+        );
+        for key in [
+            "CODEX_HOME",
+            "GEMINI_API_KEY",
+            "GOOGLE_APPLICATION_CREDENTIALS",
+            "CLAUDE_CONFIG_DIR",
+        ] {
+            assert!(!environment.contains_key(OsStr::new(key)));
+        }
+    }
 
     #[test]
     fn native_package_name_is_lenient_without_narrowing_other_manifest_fields() {

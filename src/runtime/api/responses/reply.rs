@@ -53,6 +53,50 @@ pub(crate) enum Response {
 }
 
 impl Response {
+    pub(crate) fn for_v1(
+        mut self,
+        view: Option<crate::runtime::legacy::View>,
+    ) -> crate::error::Result<Self> {
+        if let Some(view) = view {
+            if let Self::Catalog(catalog) = &mut self {
+                catalog.released_v1();
+            }
+            if let Self::Roles(roles) = &self {
+                crate::runtime::legacy::provider(roles.default_provider)?;
+                for choice in roles
+                    .roles
+                    .iter()
+                    .chain(&roles.profiles)
+                    .chain(&roles.groups)
+                {
+                    crate::runtime::legacy::provider(choice.provider)?;
+                }
+            }
+            match &self {
+                Self::Agents(page) => {
+                    for row in &page.agents {
+                        row.agent.require_v1(view)?;
+                    }
+                }
+                Self::Agent(reply) => reply.agent.require_v1(view)?,
+                Self::Attach(reply) => reply.agent.require_v1(view)?,
+                _ => {}
+            }
+            let native = match &self {
+                Self::Approval(reply) => reply.approval.native_permission.is_some(),
+                Self::Approvals(page) => page
+                    .approvals
+                    .iter()
+                    .any(|row| row.native_delivery.is_some()),
+                _ => false,
+            };
+            if native {
+                return Err(crate::compatibility::native_permission_requires_v2());
+            }
+        }
+        Ok(self)
+    }
+
     pub(crate) fn into_value(self) -> Value {
         match self {
             Self::Recorded(value) => value,

@@ -284,6 +284,10 @@ fn lost_acceptance_ack_can_retry_same_request_with_a_different_wait_timeout() {
     fs::write(&input, "reply:lost-ack").unwrap();
     let output = support::command(env!("CARGO_BIN_EXE_hivectl"))
         .arg("--state-dir")
+        .env(
+            "HIVE_CONTROL_PROTOCOL",
+            hive::compatibility::CONTROL_PROTOCOL.to_string(),
+        )
         .arg(proxy)
         .args([
             "send",

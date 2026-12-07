@@ -153,6 +153,7 @@ fn explicit_environment_reaches_provider_but_never_the_service_unit() {
         method: hive::config::Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     hive::state::State::new(f.state.clone())
         .unwrap()

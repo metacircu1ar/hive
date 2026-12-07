@@ -12,6 +12,7 @@ fn fixture() -> (Expected, Value) {
         providers: Some(runtime::ProviderSelection {
             codex: "b".repeat(64),
             claude: "c".repeat(64),
+            antigravity: None,
         }),
         label: None,
     };
@@ -169,7 +170,8 @@ fn daemon_selection_refuses_changed_images_and_disjoint_protocols() {
         "daemon_binary_mismatch"
     );
     let mut future = original;
-    future["protocols"] = json!({"minimum":2,"maximum":2});
+    let unsupported = crate::compatibility::CONTROL_PROTOCOL + 1;
+    future["protocols"] = json!({"minimum":unsupported,"maximum":unsupported});
     assert_eq!(
         expected.check(future).err().unwrap().code(),
         "incompatible_protocol"

@@ -33,7 +33,7 @@ pub(super) fn configure(
             return Err(invalid(format!(
                 "{} CLI is missing. Run `npm install -g {}` or pass --install-provider {}.",
                 selected.provider.as_str(),
-                package(selected.provider),
+                package(selected.provider)?,
                 selected.provider.as_str()
             ))
             .with_source(error.clone()));
@@ -70,10 +70,13 @@ pub(super) fn configure(
     plan.complete()?;
     Ok(pending)
 }
-fn package(provider: Provider) -> &'static str {
+fn package(provider: Provider) -> Result<&'static str> {
     match provider {
-        Provider::Codex => "@openai/codex",
-        Provider::Claude => "@anthropic-ai/claude-code",
+        Provider::Codex => Ok("@openai/codex"),
+        Provider::Claude => Ok("@anthropic-ai/claude-code"),
+        Provider::Antigravity => Err(invalid(
+            "Install the official agy CLI and select it with --agy-bin.",
+        )),
     }
 }
 #[derive(Deserialize)]
@@ -161,6 +164,8 @@ fn login(
         .arg(&cli.codex_bin)
         .arg("--claude-bin")
         .arg(&cli.claude_bin)
+        .arg("--agy-bin")
+        .arg(&cli.agy_bin)
         .arg("--probe-timeout")
         .arg(cli.probe_timeout.to_string())
         .arg("--login-timeout")
@@ -206,6 +211,7 @@ fn authentication(
             launcher: crate::launch::system_cache(),
             codex: cli.codex_bin.clone(),
             claude: cli.claude_bin.clone(),
+            agy: cli.agy_bin.clone(),
             probe_timeout: Duration::from_secs(cli.probe_timeout),
             login_timeout: Duration::from_secs(cli.login_timeout),
             browser: login == Login::Browser,
@@ -236,6 +242,7 @@ fn install_binary(
     let requested = match provider {
         Provider::Codex => &cli.codex_bin,
         Provider::Claude => &cli.claude_bin,
+        Provider::Antigravity => &cli.agy_bin,
     };
     let mut binary = crate::process::executable(requested).inspect_err(|error| {
         crate::observability::observation_failed("setup_provider_lookup", error);
@@ -248,13 +255,13 @@ fn install_binary(
     {
         if terminal::Terminal::open(false)?.available() {
             let mut cmd = Command::new("npm");
-            cmd.args(["install", "-g", package(provider)]);
+            cmd.args(["install", "-g", package(provider)?]);
             terminal::interactive(&mut cmd)?;
         } else {
             let result = hive_setup_support::runner::capture(
                 crate::os::spawn,
                 "npm",
-                &["install".into(), "-g".into(), package(provider).into()],
+                &["install".into(), "-g".into(), package(provider)?.into()],
                 INSTALL_TIMEOUT,
             )
             .map_err(io)?;
@@ -288,7 +295,11 @@ fn pending_login(
         )));
     }
     if matches!(binary, BinaryLookup::Missing(_)) {
-        pending.push(format!("npm install -g {}", package(selected.provider)));
+        if selected.provider == Provider::Antigravity {
+            pending.push("Install the official agy CLI and select it with --agy-bin.".into());
+        } else {
+            pending.push(format!("npm install -g {}", package(selected.provider)?));
+        }
     }
     pending.push(format!(
         "{command} auth login {}; {command} setup --provider {} --login skip",

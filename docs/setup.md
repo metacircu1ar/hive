@@ -1,6 +1,6 @@
 # Set up Hive and Comb
 
-Hive runs Codex and Claude agents using isolated subscription logins. Comb is
+Hive runs Codex, Claude and Antigravity agents using isolated subscription logins. Comb is
 an optional local knowledge service. Setup connects the installed parts, signs
 in, saves provider defaults and installs user login services. It does not require
 Python. The [platform guide](platforms-and-installation.md) lists supported builds
@@ -14,7 +14,7 @@ is that release URL; it can also be a local directory holding a downloaded
 release:
 
 ```sh
-HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.1.0
+HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.0
 curl -fsSLO "$HIVE_RELEASE/install.sh"
 # Hive; the wizard asks for provider, login and model choices.
 sh install.sh --from "$HIVE_RELEASE"
@@ -94,6 +94,51 @@ build refuses old-layout descriptors rather than adopting them. Uninstall retain
 your data and logs; unsupported development state still requires a fresh state
 directory.
 
+## Google Antigravity
+
+Install Google's official `agy` yourself and make it available to the service
+user. For a first setup, use a terminal where you can complete Google sign-in.
+This example gives the subscription profile the name `gemini-main`. The provider
+name in Hive is `antigravity`.
+
+```sh
+hivectl --agy-bin /absolute/path/to/agy setup --provider antigravity \
+  --antigravity-profile gemini-main --login browser --no-services --no-comb
+hivectl models --auth gemini-main --agy-bin /absolute/path/to/agy
+hivectl --agy-bin /absolute/path/to/agy daemon start
+hivectl verify-antigravity --auth gemini-main --capability transport
+```
+
+The transport check sends no model input. Choose a model and effort from
+`models`. If it lists Gemini 4 Hydrogen at low effort, the following live check
+uses one subscription prompt. Keep the same daemon running for the spawn.
+
+```sh
+hivectl verify-antigravity --auth gemini-main --capability hosted-tools --live --model gemini-4-hydrogen --effort low
+hivectl spawn --provider antigravity --auth gemini-main --model gemini-4-hydrogen \
+  --effort low --sandbox read-only --cwd "$PWD" --body "Reply READY."
+```
+
+For unattended setup, use `--login skip` with explicit `--antigravity-model`
+and `--antigravity-effort`, then run `hivectl auth login gemini-main` in a
+terminal. The native CLI uses the profile’s private home. Hive verifies the
+Google One Starter tier (`g1-plus-tier`). Each state directory admits one
+Antigravity subscription profile across configurations and profile names.
+
+To sign in again, finish or stop agents using the profile, then run:
+
+```sh
+hivectl auth login gemini-main --reauthenticate
+hivectl auth status gemini-main
+```
+
+**Renewal permanently retires the previous credential generation before Google
+sign-in starts.** Its agents and messages remain readable. Those agents cannot
+resume, even if you choose the same Google account or cancel sign-in. If interrupted,
+run `hivectl auth login gemini-main` to finish the pending login. New agents use
+the same profile name after verification. Run the hosted-tools check again for
+the new generation. See the [capability and recovery reference](cli-reference.md#google-antigravity-capabilities).
+
 ## Scripted setup
 
 `--yes` disables wizard prompts, not native sign-in. Omitted required answers
@@ -112,7 +157,7 @@ hivectl doctor
 
 Model names are examples; use `hivectl models --auth codex-main` for your account.
 A previously verified profile can be reused headlessly with `--login browser`.
-For both providers, also set `--default-provider`:
+When configuring multiple providers, also set `--default-provider`:
 
 ```yaml
 # answers.yaml: strict YAML, kebab-case keys, no unknown keys.
@@ -153,19 +198,19 @@ Boolean setup switches accept `true` or `false`, for example `--services=false`;
 spelling the switch without a value means `true`.
 
 Global Hive flags such as `--config FILE`, `--state-dir DIR`, `--codex-bin PATH`,
-`--claude-bin PATH` and `--probe-timeout SECONDS` are described in the
+`--claude-bin PATH`, `--agy-bin PATH` and `--probe-timeout SECONDS` are described in the
 [CLI reference](cli-reference.md#global-options-and-output). They can also be forwarded by
 the installer. `--help` displays the command's options.
 
 | Flags | Meaning and example |
 | --- | --- |
 | `--answers FILE` | Strict answers file, as above. |
-| `--provider codex,claude` | Providers to configure; one or both. |
+| `--provider codex,claude` | Comma-separated providers selected from `codex`, `claude` and `antigravity`. |
 | `--default-provider codex` | Default provider for spawns without a role/provider. |
 | `--login browser\|device\|skip` | Native login flow; device is Codex-only. Skip leaves authentication pending when unverified. |
-| `--codex-profile NAME`, `--claude-profile NAME` | Profile names; new defaults are `codex-main` and `claude-main`. |
-| `--codex-model MODEL`, `--claude-model MODEL` | Provider model defaults, validated through discovery when authenticated. Required with skip if not already configured. |
-| `--codex-effort E`, `--claude-effort E` | Corresponding effort defaults, for example `low`. |
+| `--codex-profile NAME`, `--claude-profile NAME`, `--antigravity-profile NAME` | Profile names. Each defaults to the provider name followed by `-main`. |
+| `--codex-model MODEL`, `--claude-model MODEL`, `--antigravity-model MODEL` | Provider model defaults, validated through discovery when authenticated. Required with skip if not already configured. |
+| `--codex-effort E`, `--claude-effort E`, `--antigravity-effort E` | Corresponding effort defaults, for example `low`. |
 | `--install-provider codex,claude` | Consent to install missing provider CLIs; does not silently upgrade existing CLIs. |
 | `--comb-root DIR` | Knowledge root. |
 | `--embedding-config FILE` | HTTP embedding YAML in a readable regular file; omit for text search. Symlinks to regular files are supported. |
@@ -364,7 +409,24 @@ Do not start a second manual instance over an owned running service.
 
 ## Upgrade and uninstall
 
-Re-run the installer with the desired archives/variants. It stages and validates
+**Upgrading an existing Hive 0.1.0 service to 0.2.0** requires an offline state
+upgrade. Use the original configuration, state directory, prefix and variant for
+each command. With custom paths, pass `--config` and `--state-dir` before the
+`hivectl` subcommand.
+
+1. With the old executable, run `hivectl service stop` for each owned Hive
+   service. For manually started daemons, run `hivectl daemon stop`.
+2. Run the 0.2.0 installer with `--no-setup`, for example
+   `sh install.sh --from "$HIVE_RELEASE" --no-setup`. Include your original
+   `--prefix`, `--comb` or `--core` selection as appropriate.
+3. With the installed 0.2.0 executable, run `hivectl state upgrade --dry-run`,
+   then `hivectl state upgrade` for each state directory. Hive retains a backup.
+4. Run `hivectl service start` for each previously running service. Confirm it
+   with `hivectl daemon status`. For a manual daemon use `hivectl daemon start`.
+   Run `hivectl setup` if you want to change your setup.
+
+For an upgrade that already uses the current state format, re-run the installer
+with the desired archives/variants. It stages and validates
 binaries before stopping affected owned services, then switches to the new
 programs. Only services that were loaded before upgrade restart automatically;
 stopped scopes stay stopped. An interrupted upgrade can be retried.

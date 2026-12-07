@@ -77,6 +77,14 @@ impl PreparedRequest {
         if let Some(agent) = self.caller.agent_id() {
             eligible(&core.store().agent(agent)?)?;
         }
+        if core.requires_v1(&self.caller, &self.args)? {
+            crate::runtime::legacy::request(
+                core.store(),
+                core.config(),
+                &self.caller,
+                &self.args.request,
+            )?;
+        }
         P::capture(core, &self.caller, &self.id, &self.args)
     }
     fn dispatch<P: Preparation>(

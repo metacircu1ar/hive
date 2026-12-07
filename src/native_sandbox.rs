@@ -89,6 +89,11 @@ fn execute_for(binary: &Path, provider: Provider, timeout: Duration) -> std::io:
     let result = match provider {
         Provider::Codex => execute_in(binary, directory.path(), timeout),
         Provider::Claude => claude::execute_in(binary, directory.path(), timeout),
+        Provider::Antigravity => Ok(Report::new(
+            Outcome::Unsupported,
+            Some(binary.into()),
+            "acp_unverified",
+        )),
     };
     finish_probe(result, directory.close())
 }

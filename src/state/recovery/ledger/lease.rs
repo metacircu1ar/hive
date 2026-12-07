@@ -108,6 +108,7 @@ pub(in crate::state::recovery) fn lease(state: &State, binding: &Binding) -> Res
     // Credential lock precedes every metadata transaction. No upgrades.
     let lock = Arc::new(Lock::credential_shared(&dir.join("auth.lock"))?.with_admission(admission));
     let account_identity = state.verify_credential(binding, &lock)?;
+    state.require_completed_login(binding)?;
     check_writers(&dir, binding.id)?;
     Ok(RuntimeLease {
         namespace: Namespace {

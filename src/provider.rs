@@ -18,13 +18,28 @@ use serde::{Deserialize, Serialize};
 pub enum Provider {
     Codex,
     Claude,
+    Antigravity,
 }
 
 impl Provider {
+    pub(crate) fn require_runtime(self) -> crate::error::Result<()> {
+        if self == Self::Antigravity {
+            return Err(Self::acp_unverified());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn acp_unverified() -> crate::error::Error {
+        crate::error::Error::unsupported_provider(
+            "Native Antigravity ACP capabilities have not been verified.",
+        )
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Codex => "codex",
             Self::Claude => "claude",
+            Self::Antigravity => "antigravity",
         }
     }
 }

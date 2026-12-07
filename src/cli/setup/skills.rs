@@ -35,7 +35,7 @@ impl Copies {
                     .map(|name| (*provider, name))
             })
             .map(|(provider, name)| {
-                let target = base(&home, provider).join(name);
+                let target = base(&home, provider)?.join(name);
                 owned::Group::inspect(target, desired(name, &bundle)?)
             })
             .collect::<Result<_>>()?;
@@ -75,12 +75,18 @@ fn home() -> Result<PathBuf> {
         .filter(|p| p.is_absolute())
         .ok_or_else(|| invalid("Skill copies require absolute HOME."))
 }
-fn base(home: &Path, provider: Provider) -> PathBuf {
-    home.join(match provider {
-        Provider::Codex => ".codex",
-        Provider::Claude => ".claude",
-    })
-    .join("skills")
+fn base(home: &Path, provider: Provider) -> Result<PathBuf> {
+    Ok(home
+        .join(match provider {
+            Provider::Codex => ".codex",
+            Provider::Claude => ".claude",
+            Provider::Antigravity => {
+                return Err(invalid(
+                    "Automatic skill installation is unavailable for Antigravity.",
+                ));
+            }
+        })
+        .join("skills"))
 }
 pub(in crate::cli) fn stale(skills: &Path) -> Result<Vec<PathBuf>> {
     let home = home()?;
@@ -92,7 +98,7 @@ pub(in crate::cli) fn stale(skills: &Path) -> Result<Vec<PathBuf>> {
                 .map(move |name| (provider, name))
         })
         .map(|(provider, name)| {
-            let target = base(&home, provider).join(name);
+            let target = base(&home, provider)?.join(name);
             Ok(owned::present(&target)?.then_some((target, name)))
         })
         .collect::<Result<Vec<_>>>()?

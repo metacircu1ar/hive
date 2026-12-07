@@ -15,6 +15,21 @@ impl Values {
         read: impl FnOnce(&str) -> std::io::Result<String>,
     ) -> Result<()> {
         self.provider_choices()?;
+        for (field, selected) in [
+            ("--install-provider", &self.install_provider),
+            ("--user-skills", &self.user_skills),
+        ] {
+            if selected
+                .as_deref()
+                .is_some_and(|providers| providers.contains(&Provider::Antigravity))
+            {
+                return Err(removal::invalid(
+                    field,
+                    "Antigravity requires an operator-provided CLI and skills.",
+                    "select codex or claude for this option",
+                ));
+            }
+        }
         for (field, value, rule) in [
             (
                 "--codex-profile",
@@ -30,6 +45,21 @@ impl Values {
             ("--claude-model", &self.claude_model, validate::model),
             ("--codex-effort", &self.codex_effort, validate::effort),
             ("--claude-effort", &self.claude_effort, validate::effort),
+            (
+                "--antigravity-model",
+                &self.antigravity_model,
+                validate::model,
+            ),
+            (
+                "--antigravity-effort",
+                &self.antigravity_effort,
+                validate::effort,
+            ),
+            (
+                "--antigravity-profile",
+                &self.antigravity_profile,
+                validate::config_name,
+            ),
         ] {
             if let Some(value) = value {
                 rule(value).map_err(|cause: validate::Violation| {
@@ -68,7 +98,7 @@ impl Values {
             return Err(removal::invalid(
                 "--provider",
                 "Invalid provider selection.",
-                "unique codex/claude choices, at least one",
+                "unique provider choices, at least one",
             ));
         }
         if self

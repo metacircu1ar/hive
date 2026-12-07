@@ -110,6 +110,7 @@ mod tests {
                     method: crate::config::Method::ApiKey,
                     api_key_env: Some("PRIVATE_KEY_TEST".into()),
                     api_key_file: None,
+                    adc: None,
                 },
             )
             .unwrap();

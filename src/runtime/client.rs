@@ -11,7 +11,9 @@ use std::{
     time::Duration,
 };
 pub(crate) mod envelope;
+mod protocol;
 mod startup;
+use crate::compatibility::CONTROL_PROTOCOL;
 
 // How long the control client waits for a daemon response.
 const CLIENT_READ_TIMEOUT: Duration = Duration::from_secs(40);
@@ -42,12 +44,8 @@ struct ClientRequest<'a, T> {
     id: &'a str,
     args: T,
 }
-fn request(id: &str, args: impl Serialize) -> Value {
-    api::value(ClientRequest {
-        protocol: crate::compatibility::CONTROL_PROTOCOL,
-        id,
-        args,
-    })
+fn request(protocol: u32, id: &str, args: impl Serialize) -> Value {
+    api::value(ClientRequest { protocol, id, args })
 }
 
 pub(crate) struct Client<'a> {
@@ -60,7 +58,36 @@ impl<'a> Client<'a> {
     /// Synchronous commands keep per-I/O socket timeouts and leave success
     /// validation to their operation-specific response reader.
     pub fn request(&self, id: &str, args: impl Serialize) -> Result<Value> {
-        let (line, value) = self.receive(id, args)?;
+        let raw = api::value(args);
+        if let Some(version) = protocol::pinned()? {
+            return self.exchange(version, id, &raw);
+        }
+        let request = serde::Deserialize::deserialize(&raw).unwrap_or(api::Request::Invalid);
+        if protocol::read_only(&request) {
+            let reply = self.exchange(CONTROL_PROTOCOL, id, &raw)?;
+            if protocol::legacy_refusal(&reply) {
+                return self.exchange(protocol::LEGACY, id, &raw);
+            }
+            return Ok(reply);
+        }
+        match self.negotiate()? {
+            protocol::Selection::Use(version) => self.exchange(version, id, &raw),
+            protocol::Selection::Refused(reply) => Ok(reply),
+        }
+    }
+
+    fn negotiate(&self) -> Result<protocol::Selection> {
+        let mut version = CONTROL_PROTOCOL;
+        let mut reply = self.exchange(version, protocol::PROBE_ID, api::Request::Ping)?;
+        if protocol::legacy_refusal(&reply) {
+            version = protocol::LEGACY;
+            reply = self.exchange(version, protocol::PROBE_ID, api::Request::Ping)?;
+        }
+        protocol::selected(reply, version)
+    }
+
+    fn exchange(&self, version: u32, id: &str, args: impl Serialize) -> Result<Value> {
+        let (line, value) = self.receive(version, id, args)?;
         envelope::validate(&line, value)
     }
 
@@ -71,24 +98,38 @@ impl<'a> Client<'a> {
         id: &str,
         args: &api::Request,
     ) -> Result<Value> {
-        let (line, value) = self.receive(id, args).or_else(|error| {
+        let version = match protocol::pinned()? {
+            Some(version) => version,
+            None => match self.negotiate()? {
+                protocol::Selection::Use(version) => version,
+                protocol::Selection::Refused(reply) => return Ok(reply),
+            },
+        };
+        let (line, value) = self.receive(version, id, args).or_else(|error| {
             tracing::warn!(name: "gc.transport_retry",
                  error = &error as &(dyn std::error::Error + 'static),
                  decision = "reuse_durable_request_id");
-            self.receive(id, args)
+            self.receive(version, id, args)
         })?;
         envelope::validate(&line, value)
     }
 
-    fn receive(&self, id: &str, args: impl Serialize) -> Result<(String, Value)> {
+    fn receive(&self, version: u32, id: &str, args: impl Serialize) -> Result<(String, Value)> {
+        let body = request(version, id, args);
+        let timeout =
+            if body.pointer("/args/op").and_then(Value::as_str) == Some("verify_antigravity") {
+                super::antigravity_canary::LIVE_DEADLINE + Duration::from_secs(90)
+            } else {
+                CLIENT_READ_TIMEOUT
+            };
         let mut stream = UnixStream::connect(socket_path(self.root)).map_err(unavailable)?;
         stream
-            .set_read_timeout(Some(CLIENT_READ_TIMEOUT))
+            .set_read_timeout(Some(timeout))
             .map_err(Error::state_io_from)?;
         stream
             .set_write_timeout(Some(CLIENT_WRITE_TIMEOUT))
             .map_err(Error::state_io_from)?;
-        writeln!(stream, "{}", request(id, args)).map_err(Error::state_io_from)?;
+        writeln!(stream, "{body}").map_err(Error::state_io_from)?;
         let data = super::control_frame::Frame::Response.read(stream)?;
         let value = envelope::json(&data)?;
         Ok((data, value))
@@ -101,24 +142,33 @@ impl<'a> Client<'a> {
         args: &api::Request,
         deadline: tokio::time::Instant,
     ) -> std::result::Result<T, ObservationError> {
-        use tokio::io::AsyncWriteExt;
         let operation = async {
-            let mut stream = tokio::net::UnixStream::connect(socket_path(self.root))
-                .await
-                .map_err(unavailable)?;
-            #[expect(
-                clippy::expect_used,
-                reason = "A JSON Value has no fallible serializer"
-            )]
-            let mut request = serde_json::to_vec(&request(id, args)).expect("serializable request");
-            request.push(b'\n');
-            stream
-                .write_all(&request)
-                .await
-                .map_err(Error::state_io_from)?;
-            let line = super::control_frame::Frame::Response
-                .read_async(stream)
-                .await?;
+            let pinned = protocol::pinned()?;
+            let mut version = pinned.unwrap_or(CONTROL_PROTOCOL);
+            if pinned.is_none() && !protocol::read_only(args) {
+                let ping = api::Request::Ping;
+                let line = self
+                    .async_exchange(version, protocol::PROBE_ID, &ping)
+                    .await?;
+                let mut reply = envelope::parse(&line)?;
+                if protocol::legacy_refusal(&reply) {
+                    version = protocol::LEGACY;
+                    let line = self
+                        .async_exchange(version, protocol::PROBE_ID, &ping)
+                        .await?;
+                    reply = envelope::parse(&line)?;
+                }
+                if let protocol::Selection::Refused(raw) = protocol::selected(reply, version)? {
+                    return decode(&raw.to_string());
+                }
+            }
+            let mut line = self.async_exchange(version, id, args).await?;
+            if pinned.is_none()
+                && protocol::read_only(args)
+                && protocol::legacy_refusal(&envelope::parse(&line)?)
+            {
+                line = self.async_exchange(protocol::LEGACY, id, args).await?;
+            }
             decode(&line)
         };
         match tokio::time::timeout_at(deadline, operation).await {
@@ -129,6 +179,30 @@ impl<'a> Client<'a> {
             Err(_) => Err(ObservationError::deadline()),
         }
     }
+    async fn async_exchange(&self, version: u32, id: &str, args: &api::Request) -> Result<String> {
+        let stream = tokio::net::UnixStream::connect(socket_path(self.root))
+            .await
+            .map_err(unavailable)?;
+        async_frame(stream, version, id, args).await
+    }
+}
+
+async fn async_frame(
+    mut stream: tokio::net::UnixStream,
+    version: u32,
+    id: &str,
+    args: &api::Request,
+) -> Result<String> {
+    use tokio::io::AsyncWriteExt;
+    let mut bytes = request(version, id, args).to_string().into_bytes();
+    bytes.push(b'\n');
+    stream
+        .write_all(&bytes)
+        .await
+        .map_err(Error::state_io_from)?;
+    super::control_frame::Frame::Response
+        .read_async(stream)
+        .await
 }
 
 pub(crate) enum Reply<T> {
@@ -149,17 +223,20 @@ pub(crate) fn decode<T: DeserializeOwned>(line: &str) -> Result<Reply<T>> {
 #[cfg(test)]
 #[test]
 fn compatibility_control_request_contract() {
-    crate::compatibility::contract(
-        "control-envelope.json",
-        &request("request-1", api::Request::Ping),
-    );
+    for (version, path) in [
+        (1, "control-envelope.json"),
+        (2, "v2/control-envelope.json"),
+    ] {
+        crate::compatibility::contract(path, &request(version, "request-1", api::Request::Ping));
+    }
 }
 
 /// The newest page, the page after a cursor, and the page before one.
 #[cfg(test)]
-fn attach_requests() -> Vec<Value> {
+fn attach_requests(version: u32) -> Vec<Value> {
     let attach = |id, args: api::AttachArgs| {
         request(
+            version,
             id,
             api::Request::Attach(api::AttachArgs {
                 target: "AGENT_ID".to_owned().into(),
@@ -211,6 +288,12 @@ fn roles_config() -> crate::config::Config {
 #[cfg(test)]
 #[test]
 fn compatibility_live_control_contract() {
+    live_contract(1, "control-live.json");
+    live_contract(2, "v2/control-live.json");
+}
+
+#[cfg(test)]
+fn live_contract(protocol: u32, path: &str) {
     use crate::runtime::live::{Cursor, TreeVersion};
     let cursor = Cursor {
         epoch: 7,
@@ -222,9 +305,10 @@ fn compatibility_live_control_contract() {
         epoch: 7,
         revision: 4,
     };
-    let mut requests = attach_requests();
+    let mut requests = attach_requests(protocol);
     requests.extend([
         request(
+            protocol,
             "live-1",
             api::Request::Live(api::LiveArgs {
                 target: "AGENT_ID".to_owned().into(),
@@ -234,6 +318,7 @@ fn compatibility_live_control_contract() {
             }),
         ),
         request(
+            protocol,
             "tree-1",
             api::Request::Tree(api::TreeArgs {
                 root: "AGENT_ID".to_owned().into(),
@@ -243,13 +328,14 @@ fn compatibility_live_control_contract() {
             }),
         ),
         request(
+            protocol,
             "tree-all-1",
             api::Request::Tree(api::TreeArgs {
                 all: true.into(),
                 ..api::TreeArgs::default()
             }),
         ),
-        request("roles-1", api::Request::Roles),
+        request(protocol, "roles-1", api::Request::Roles),
     ]);
     let config = roles_config();
     let replies = serde_json::json!({
@@ -286,7 +372,7 @@ fn compatibility_live_control_contract() {
         },
     });
     crate::compatibility::contract(
-        "control-live.json",
+        path,
         &serde_json::json!({"requests": requests, "replies": replies}),
     );
 }

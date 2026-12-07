@@ -41,7 +41,11 @@ impl Store {
         }
         self.save_attachment_delivery(id, items)
     }
-    pub(in crate::runtime) fn plan_message_images(&self, message: &mut Message) -> Result<()> {
+    pub(in crate::runtime) fn plan_message_images(
+        &self,
+        message: &mut Message,
+        provider: crate::config::Provider,
+    ) -> Result<()> {
         if message.attachments.is_empty() {
             return Ok(());
         }
@@ -57,6 +61,14 @@ impl Store {
             return Err(Error::state_inconsistent(
                 "Attachment delivery decisions are incomplete.",
             ));
+        }
+        if provider == crate::config::Provider::Antigravity {
+            for item in &mut message.attachments {
+                item.delivery = Delivery::Reference {
+                    reason: crate::runtime::attachments::ReferenceReason::ProviderUnsupported,
+                };
+            }
+            return self.save_attachment_delivery(&message.id, &message.attachments);
         }
         let retained = self.image_usage(&message.recipient)?;
         let added = images::select(&mut message.attachments, retained);

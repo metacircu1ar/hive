@@ -16,6 +16,7 @@ const MODEL_PAGE_COUNT: usize = 20;
 
 pub(crate) fn models(config: &Config, state: &State, name: &str, binary: &Path) -> Result<Value> {
     let profile = config.profile(name)?;
+    profile.require_auth_method()?;
     let binding = state
         .lookup(name, profile)?
         .ok_or(Error::login_required("Run auth login first."))?;
@@ -115,6 +116,23 @@ impl Discovery<'_> {
             &dir.join("work"),
         );
         credential.configure(binding.profile.provider, &mut command);
+        if binding.profile.provider == Provider::Antigravity {
+            let account = process::acp::observe_account(
+                launcher,
+                command,
+                operation,
+                process::Cancellation::default(),
+                std::time::Duration::from_secs(30),
+                owner.map(Lock::fd),
+            )?;
+            compatibility.check()?;
+            return match account {
+                process::acp::session::Account::Subscription { catalog } => Ok(catalog),
+                process::acp::session::Account::Missing => {
+                    Err(Error::login_required("Run auth login first."))
+                }
+            };
+        }
         if binding.profile.provider == Provider::Claude {
             let catalog = provider::claude::discover(
                 launcher,

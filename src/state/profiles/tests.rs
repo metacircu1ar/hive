@@ -20,6 +20,7 @@ fn generation_listing_does_not_initialize_absent_or_empty_state() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();
@@ -39,6 +40,7 @@ fn pending_binding_allows_only_its_genuinely_missing_location() {
             method: Method::Subscription,
             api_key_env: None,
             api_key_file: None,
+            adc: None,
         },
         ready: false,
         directory: state.root.join("profiles").join(id.to_string()),
@@ -66,6 +68,7 @@ fn binding_resolution_preserves_io_failure_instead_of_comparing_errors() {
             method: Method::Subscription,
             api_key_env: None,
             api_key_file: None,
+            adc: None,
         },
         ready: false,
         directory: state.root.join("profiles").join(id.to_string()),
@@ -85,6 +88,7 @@ fn independent_index_transactions_wait_instead_of_reporting_profile_busy() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     state.register("base", &profile).unwrap();
     std::thread::scope(|scope| {
@@ -110,6 +114,7 @@ fn interrupted_registration_resumes_without_changing_identity() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let id = Uuid::new_v4();
     let pending = Binding {
@@ -237,7 +242,12 @@ fn current_root_marker_and_newer_database_disagreement_is_damage() {
         drop(super::super::private_file(&path, true).unwrap());
         let db = rusqlite::Connection::open(&path).unwrap();
         crate::state::database::schema::initialize(&db).unwrap();
-        db.pragma_update(None, "user_version", 2).unwrap();
+        db.pragma_update(
+            None,
+            "user_version",
+            crate::compatibility::STATE.current + 1,
+        )
+        .unwrap();
         let before = db.serialize(rusqlite::MAIN_DB).unwrap().to_vec();
         let error = state.check_format().unwrap_err();
         assert_eq!(error.code(), "unsupported_schema");
@@ -278,6 +288,7 @@ fn registration_reads_an_index_replaced_while_it_is_opened() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     state.register("base", &profile).unwrap();
     let replaced = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -310,6 +321,7 @@ fn a_locked_index_read_refuses_a_replaced_index() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     state.register("base", &profile).unwrap();
     let read = crate::state::sync_tests::with_checkpoint(

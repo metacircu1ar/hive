@@ -17,7 +17,9 @@ executable bytes. Feature suffixes remain visible in `--version` output.
 
 The JSON also reports owned `formats` and `shared_formats`, including each
 format's current number, supported range and declared-release fingerprints.
-The release lists identify the contracts declared by 0.1.0. State roots have a required `format`
+The lists cover 0.1.0 and 0.2.0. Hive 0.2.0 declares format 2 for the agent
+state, control protocol and agent tool catalog. The other formats remain at 1.
+State roots have a required `format`
 marker; the runtime database also carries its application identity and format.
 Comb keeps its root marker in `.comb/format`. Connection, collector, service
 and installer records identify their own formats. Matching markers never bypass
@@ -25,7 +27,8 @@ the exact structure, ownership or integrity checks.
 
 Keep the old executable, configuration, state directory and Comb root when
 changing builds. An incompatible directory is refused; installing a new binary
-does not convert it. Select a fresh directory using the
+does not convert it. Upgrade a supported root offline. For an unsupported
+development root, select a fresh directory using the
 [incompatible-state instructions](platforms-and-installation.md#incompatible-state).
 Do not remove or edit format markers to bypass validation.
 
@@ -38,10 +41,11 @@ does not carry over the old root's trust, receipts or credentials.
 Use `hivectl --state-dir /private/hive-state state upgrade --dry-run` or
 `comb --root /private/knowledge upgrade --dry-run` to validate an existing root
 and list planned steps, completed migrations and retained backups. Stop every
-writer for that root first; inspection requires exclusive ownership. The current
-build has no released predecessor adapters and never converts
-development state. A current root reports no steps. Omitting `--dry-run` does
-not turn incompatible development data into supported input.
+writer for that root first. Inspection requires exclusive ownership. Hive can
+upgrade a released 0.1.0 state directory from format 1 to format 2. Run the same
+command without `--dry-run` to apply the step. Existing agents keep their
+conversation identities and tool catalogs. A current root reports no steps.
+Unrecognized development roots require a fresh state directory.
 
 The migration framework retains exact original affected files and a consistent
 SQLite backup, validates prepared output, and publishes the format marker last.
@@ -56,8 +60,11 @@ replacing an unknown vector-cache format or damaged authoritative root files.
 
 ## Connections and running binaries
 
-Control requests and Comb socket requests name their protocol explicitly. The
-current supported range is 1 through 1; there is no invented predecessor adapter.
+Hive accepts control protocols 1 and 2. Comb socket requests use protocol 1.
+Before a mutation, the CLI probes the daemon and selects a supported protocol.
+To retrieve a receipt created under protocol 1, use the original request ID and
+arguments with `HIVE_CONTROL_PROTOCOL=1`. A retry under a different protocol
+returns `replay_unavailable`.
 Unsupported versions are refused before dispatch. `hivectl daemon status` reports
 the daemon's product version, commit, frozen binary SHA-256, control range and
 catalog number. `daemon start` checks that digest against the selected build;
@@ -156,6 +163,11 @@ remain local and report no observed provider version until a provider is probed.
 Codex's offline schema is checked before native conversation work, including
 cleanup methods, dynamic tools and branch cutoff fields. Its initialization
 reply and observed version are retained in private provider events.
+
+Antigravity uses behavioral admission. Hive negotiates ACP protocol 1 with the
+selected executable. Version 1.5.25 supplied the reference wire behavior.
+A hosted agent also requires a live tool-policy check for its model, effort,
+login generation and daemon. See [Antigravity capabilities](cli-reference.md#google-antigravity-capabilities).
 
 All admitted Claude versions can log in, run, recover, repair, prune and branch.
 No exact-version or executable-hash namespace audit is required. Login and

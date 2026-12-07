@@ -11,6 +11,7 @@ fn profile(path: &Path) -> Profile {
         method: Method::ApiKey,
         api_key_env: None,
         api_key_file: Some(path.into()),
+        adc: None,
     }
 }
 fn write(path: &Path, bytes: &[u8], mode: u32) {

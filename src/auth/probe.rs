@@ -96,6 +96,28 @@ impl Auth {
         } = probe;
         match provider {
             Provider::Codex => self.probe_codex(build, probe),
+            Provider::Antigravity => {
+                let account = crate::process::acp::observe_account(
+                    &self.settings.launcher,
+                    build(),
+                    operation,
+                    cancellation.clone(),
+                    self.settings.probe_timeout,
+                    None,
+                )?;
+                match account {
+                    crate::process::acp::session::Account::Missing => {
+                        report.state = super::Status::Missing;
+                        report.credential_present = Some(false);
+                    }
+                    crate::process::acp::session::Account::Subscription { .. } => {
+                        report.state = super::Status::Authenticated;
+                        report.credential_present = Some(true);
+                        report.observed_method = Some(super::ObservedMethod::Subscription);
+                    }
+                }
+                Ok(())
+            }
             Provider::Claude => {
                 let mut cmd = build();
                 cmd.args(["auth", "status", "--json"]);

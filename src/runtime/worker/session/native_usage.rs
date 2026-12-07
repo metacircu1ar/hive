@@ -93,3 +93,48 @@ fn record_snapshot(
 
 #[cfg(test)]
 mod tests;
+
+/// ACP's final prompt usage is a per-turn observation. Preserve the native
+/// fields individually; a streaming context-window update is not billed usage.
+pub(super) async fn record_acp(
+    execution: ExecutionHandle<'_>,
+    params: ParamsRef<'_>,
+) -> Result<()> {
+    #[derive(Deserialize, serde::Serialize)]
+    #[serde(rename_all = "camelCase")]
+    #[expect(
+        clippy::struct_field_names,
+        reason = "The per-turn wire and persisted usage snapshot share the provider’s exact token field names."
+    )]
+    struct Usage {
+        input_tokens: Option<u64>,
+        output_tokens: Option<u64>,
+        cached_read_tokens: Option<u64>,
+        cached_write_tokens: Option<u64>,
+        thought_tokens: Option<u64>,
+        total_tokens: Option<u64>,
+    }
+    #[derive(Deserialize, serde::Serialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct Observation {
+        thread_id: String,
+        turn_id: String,
+        model: String,
+        outcome: ProviderTurnStatus,
+        usage: Usage,
+    }
+    let note: Observation = crate::decode::object(params.raw()).map_err(|_| protocol())?;
+    execution
+        .agent(move |core, agent| {
+            if agent.profile.provider != Provider::Antigravity
+                || !note.outcome.is_terminal()
+                || agent.thread_id.as_deref() != Some(&note.thread_id)
+                || agent.turn_id.as_deref() != Some(&note.turn_id)
+            {
+                return Err(protocol());
+            }
+            core.store()
+                .event_typed(agent, EventKind::NativeUsage, note)
+        })
+        .await
+}

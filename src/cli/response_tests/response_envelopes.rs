@@ -105,7 +105,9 @@ fn daemon_response_rejects_malformed_envelopes_and_preserves_valid_errors() {
     assert_eq!(result.value, response);
     assert_eq!(
         stub.finish(),
-        vec![json!({"protocol":1,"id":"request-id","args":{"op":"ping"}})]
+        vec![
+            json!({"protocol":crate::compatibility::CONTROL_PROTOCOL,"id":"request-id","args":{"op":"ping"}})
+        ]
     );
     let stub = Stub::new(vec![response.clone()]);
     let result = waiter(stub.root(), "turn-finished").run().unwrap();

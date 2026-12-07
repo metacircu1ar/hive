@@ -253,6 +253,7 @@ async fn paused_probe_releases_only_quota_lease_and_purged_owner_has_valid_recon
                     keep_native_history: false,
                 },
                 core.running(),
+                None,
             )?;
             core.reconcile_auth_probes(0)?;
             assert!(

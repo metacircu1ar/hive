@@ -41,6 +41,7 @@ fn shared_owner_case(provider: Provider, evidence: &str, operation: &str) {
     let actual = match provider {
         Provider::Codex => rollout(SESSION),
         Provider::Claude => format!("projects/original/{SESSION}.jsonl"),
+        Provider::Antigravity => unreachable!("fixture covers providers with known native paths"),
     };
     let transcript = write(&home, &actual);
     let store = open(temp.path());
@@ -75,7 +76,7 @@ fn shared_owner_case(provider: Provider, evidence: &str, operation: &str) {
     if operation == "gc" {
         let args: GcArgs = serde_json::from_value(serde_json::json!({"before":10})).unwrap();
         let page = store
-            .atomic(|s| s.gc("first", &args, &HashSet::new()))
+            .atomic(|s| s.gc("first", &args, &HashSet::new(), None))
             .unwrap();
         assert_eq!(page.stats.deleted_agents, 1);
     } else {
@@ -122,6 +123,9 @@ fn survivor_evidence(
                     format!("sessions/2025/01/01/rollout-old-{SESSION}.jsonl")
                 }
                 Provider::Claude => format!("projects/obsolete/{SESSION}.jsonl"),
+                Provider::Antigravity => {
+                    unreachable!("fixture covers providers with known native paths")
+                }
             };
             store.record_native_path(survivor, SESSION, &home.join(old))?;
         }
@@ -198,7 +202,7 @@ fn non_utf8_artifacts_are_retained_by_preview_purge_and_gc() {
                 let args: GcArgs =
                     serde_json::from_value(serde_json::json!({"before":10})).unwrap();
                 let page = store
-                    .atomic(|s| s.gc("remove", &args, &HashSet::new()))
+                    .atomic(|s| s.gc("remove", &args, &HashSet::new(), None))
                     .unwrap();
                 assert_eq!(page.stats.deleted_agents, 1);
                 serde_json::to_value(&page).unwrap();

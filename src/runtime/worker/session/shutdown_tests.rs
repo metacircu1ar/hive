@@ -35,6 +35,7 @@ async fn poisoned_registry_cannot_strand_admission_or_idle_waits_or_spin_interru
             interrupt_sent: false,
             admission: None,
             active: None,
+            native_permission: None,
             pending_steering: vec![],
             #[cfg(feature = "comb")]
             pending_comb: vec![],

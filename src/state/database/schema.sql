@@ -111,6 +111,27 @@ CREATE TABLE approvals(
     created_at INTEGER NOT NULL CHECK (created_at >= 0),
     closed_at INTEGER,
     response_message TEXT,
+    origin TEXT NOT NULL DEFAULT 'ask' CHECK (origin IN ('ask', 'acp')),
+    native_process TEXT,
+    native_session TEXT,
+    native_request TEXT,
+    native_delivery TEXT CHECK (native_delivery IN ('pending', 'sent', 'uncertain', 'invalidated')),
+    CHECK ((origin = 'ask'
+                AND native_process IS NULL
+                AND native_session IS NULL
+                AND native_request IS NULL
+                AND native_delivery IS NULL)
+            OR (origin = 'acp'
+                AND native_process IS NOT NULL AND length(native_process) > 0
+                AND native_session IS NOT NULL AND length(native_session) > 0
+                AND native_request IS NOT NULL AND json_valid(native_request)
+                AND json_type(native_request) IN ('integer', 'text')
+                AND typeof(json_extract(native_request, '$')) IN ('integer', 'text')
+                AND native_delivery IS NOT NULL
+                AND response_message IS NULL
+                AND schema IS NULL AND content IS NULL
+                AND (state != 'pending' OR native_delivery = 'pending')
+                AND (state NOT IN ('superseded', 'withdrawn') OR native_delivery = 'invalidated'))),
     CHECK ((state = 'pending'
                 AND closed_at IS NULL
                 AND action IS NULL
@@ -120,7 +141,7 @@ CREATE TABLE approvals(
             OR (state = 'answered'
                 AND closed_at IS NOT NULL
                 AND action IS NOT NULL
-                AND response_message IS NOT NULL
+                AND (origin = 'acp' OR response_message IS NOT NULL)
                 AND (action = 'accept'
                     OR content IS NULL)
                 AND (action = 'decline'
@@ -826,7 +847,7 @@ CREATE INDEX artifacts_join ON artifacts(join_id) WHERE join_id IS NOT NULL;
 CREATE TABLE native_sessions(
     agent TEXT NOT NULL REFERENCES agents(id),
     generation TEXT NOT NULL,
-    provider TEXT NOT NULL CHECK(provider IN ('codex', 'claude')),
+    provider TEXT NOT NULL CHECK(provider IN ('codex', 'claude', 'antigravity')),
     thread TEXT NOT NULL CHECK(length(thread) > 0),
     PRIMARY KEY(agent, generation, provider, thread)
 );
@@ -846,7 +867,7 @@ CREATE INDEX native_session_locations ON native_session_paths(generation, provid
 CREATE TABLE native_session_attempts(
     agent TEXT NOT NULL REFERENCES agents(id),
     generation TEXT NOT NULL,
-    provider TEXT NOT NULL CHECK(provider IN ('codex', 'claude')),
+    provider TEXT NOT NULL CHECK(provider IN ('codex', 'claude', 'antigravity')),
     execution TEXT NOT NULL,
     PRIMARY KEY(agent, generation, provider, execution)
 );
@@ -858,7 +879,7 @@ CREATE TABLE native_cleanup_sessions(
     request TEXT NOT NULL REFERENCES native_cleanup_jobs(request),
     agent TEXT NOT NULL,
     generation TEXT NOT NULL,
-    provider TEXT NOT NULL CHECK(provider IN ('codex','claude')),
+    provider TEXT NOT NULL CHECK(provider IN ('codex','claude','antigravity')),
     thread TEXT NOT NULL,
     remaining INTEGER NOT NULL CHECK(remaining > 0),
     deleted INTEGER NOT NULL DEFAULT 0,

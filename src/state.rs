@@ -55,7 +55,7 @@ const STATE_RECORD_BYTES: usize = 1024 * 1024;
 // Read one byte beyond the state-record cap to detect oversized records.
 const STATE_RECORD_READ_BYTES: u64 = STATE_RECORD_BYTES as u64 + 1;
 
-fn unsafe_state() -> Error {
+pub(crate) fn unsafe_state() -> Error {
     Error::unsafe_state(
         "State must be private, owned by this user, and contain no symlinked \
             managed paths.",

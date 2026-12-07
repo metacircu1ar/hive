@@ -315,6 +315,7 @@ fn join_output_fences_selection_budget_and_recipient_purge() {
                 keep_native_history: false,
             },
             &HashSet::default(),
+            None,
         )
     })
     .unwrap();
@@ -361,6 +362,7 @@ fn assert_requester_purge_removes_join_output(s: &Store, join: &str, artifact: &
                 keep_native_history: false,
             },
             &HashSet::default(),
+            None,
         )
     })
     .unwrap();
@@ -398,6 +400,7 @@ fn join_rollback_guard_and_cancellation_purge_detach_surviving_members() {
                 keep_native_history: false,
             },
             &HashSet::default(),
+            None,
         )
     })
     .unwrap();

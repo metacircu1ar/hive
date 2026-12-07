@@ -77,6 +77,7 @@ mod tests {
                     method: crate::config::Method::ApiKey,
                     api_key_env: None,
                     api_key_file: Some(path.clone()),
+                    adc: None,
                 },
             )
             .unwrap();

@@ -196,6 +196,10 @@ fn capture_send(shell: &str, stdin: Option<std::process::Stdio>) -> Value {
         .arg(shell)
         .current_dir(temp.path())
         .env("HIVE_TEST_BINARY", env!("CARGO_BIN_EXE_hivectl"))
+        .env(
+            "HIVE_CONTROL_PROTOCOL",
+            hive::compatibility::CONTROL_PROTOCOL.to_string(),
+        )
         .env("HIVE_TEST_STATE", temp.path())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -532,6 +536,10 @@ fn evidence_remote_summary_failure_prints_only_the_selected_local_path_to_stderr
             writeln!(stream, "{reply}").unwrap();
         });
         let output = support::command(env!("CARGO_BIN_EXE_hivectl"))
+            .env(
+                "HIVE_CONTROL_PROTOCOL",
+                hive::compatibility::CONTROL_PROTOCOL.to_string(),
+            )
             .arg("--state-dir")
             .arg(temp.path())
             .args(["evidence", "correction", "--request-id", "public-retry"])

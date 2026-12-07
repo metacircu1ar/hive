@@ -35,6 +35,7 @@ pub(crate) struct Settings {
     pub(crate) launcher: Arc<LauncherCache>,
     pub(crate) codex: OsString,
     pub(crate) claude: OsString,
+    pub(crate) agy: OsString,
     pub(crate) probe_timeout: Duration,
     pub(crate) login_timeout: Duration,
     pub(crate) browser: bool,
@@ -76,6 +77,7 @@ impl Auth {
         process::executable(match profile.provider {
             Provider::Codex => &self.settings.codex,
             Provider::Claude => &self.settings.claude,
+            Provider::Antigravity => &self.settings.agy,
         })?
         .canonicalize()
         .map_err(Error::state_io_from)
@@ -94,6 +96,7 @@ impl Auth {
         let binary = self.binary(profile);
         let mut report = Report::new(name, profile, binary.as_ref().ok().cloned());
         if profile.method == Method::ApiKey {
+            profile.require_auth_method()?;
             if let Some(binding) = binding {
                 report.bind(&self.state, &binding)?;
             }
@@ -106,6 +109,7 @@ impl Auth {
             }
             return Ok(report);
         };
+        profile.require_auth_method()?;
         report.bind(&self.state, &binding)?;
         if !binding.ready {
             report.credential_present = Some(false);
@@ -133,6 +137,10 @@ impl Auth {
         if report.state == Status::Authenticated {
             self.state
                 .check_account(&binding, report.account_identity.as_deref())?;
+            if self.state.antigravity_login_pending(&binding)? {
+                report.state = Status::ReauthenticationRequired;
+                report.diagnostic = Some(Error::login_required("Finish profile login first."));
+            }
         }
         operation.finish()?;
         Ok(report)

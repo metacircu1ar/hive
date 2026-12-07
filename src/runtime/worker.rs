@@ -272,7 +272,7 @@ async fn execute(
     *cleaned = false;
     let provider_id = rpc.provider_id().to_owned();
     let started = rpc.started.clone();
-    let execution = ExecutionHandle::new(shared, id, &execution);
+    let execution = ExecutionHandle::new(shared, id, &execution).with_catalog(agent.tool_catalog);
     let recorded = record_provider_started(execution, provider_id, started).await;
     let mut turn_permit = None;
     let result = match recorded {
@@ -405,6 +405,7 @@ async fn record_execution_stopped(
                     agent.completion_pending = None;
                     agent.completion_pending_by = None;
                 }
+                core.store().invalidate_native(agent)?;
                 agent.state = AgentState::Stopped;
                 agent.clear_turn();
                 agent.control = None;

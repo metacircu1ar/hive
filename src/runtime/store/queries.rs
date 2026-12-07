@@ -185,6 +185,9 @@ WHERE recipient = ?1
     AND state = 'accepted'
 ";
 
+pub(super) const AGENT_CATALOG: &str =
+    "SELECT json_extract(data, '$.tool_catalog') FROM agents WHERE id = ?1";
+
 pub(super) const PRIOR_REQUEST: &str = r"
 SELECT body, response, protocol
 FROM requests
@@ -288,6 +291,8 @@ pub(super) const MESSAGE_PAGE: &str = "\nSELECT m.seq, m.id, m.sender, m.recipie
     m.schedule_integrity, m.has_attachments\nFROM messages m\nLEFT JOIN deliveries d\nON \
     d.message_id = m.id\nWHERE (m.recipient = ?1\n        OR m.sender = ?1)\n    AND m.seq < \
     ?2\nORDER BY m.seq DESC\nLIMIT ?3\n";
+
+pub(super) const ARTIFACT_OWNER: &str = "SELECT agent FROM artifacts WHERE id = ?1";
 
 pub(super) const ARTIFACT_BYTES: &str = r"
 SELECT bytes

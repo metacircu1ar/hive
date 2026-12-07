@@ -2,7 +2,8 @@
 mod builders;
 mod fixture;
 mod writer;
-pub(super) use builders::{AgentBuilder, CoreBuilder, TestStore};
+pub(crate) use builders::AgentBuilder;
+pub(super) use builders::{CoreBuilder, TestStore};
 pub(super) use fixture::RuntimeFixture;
 pub(super) use writer::WriterGate;
 pub(crate) fn test_directory() -> tempfile::TempDir {

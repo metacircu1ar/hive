@@ -626,3 +626,55 @@ fn new_service_registration_is_fenced_after_uninstall_inventory() {
     assert!(ctl.install(&spec).is_err());
     assert!(!spec.descriptor.exists());
 }
+
+#[test]
+fn offline_upgrade_refuses_before_stopping_a_loaded_service() {
+    let world = World::new();
+    let root = world.temp.path();
+    let state = root.join("running");
+    fs::create_dir_all(&state).unwrap();
+    files::write(&state.join("format"), br#"{"format":1}"#, false).unwrap();
+    let mut staged = fixture(root, "hive-core");
+    let image = root.join("hive-core/bin/hivectl");
+    let script = br#"#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo 'fixture (core)'
+    exit 0
+fi
+[ "$1" = version ] && [ "$2" = --json ] || exit 2
+printf '%s\n' '{"formats":[{"name":"state","current":2}]}'
+"#;
+    fs::write(&image, script).unwrap();
+    let file = staged.files.get_mut("bin/hivectl").unwrap();
+    file.bytes = script.len() as u64;
+    file.sha256 = crate::manifest::hash(&image).unwrap();
+
+    let manager = world.prefix.join("lib/hive");
+    let before = publish::current(&manager).unwrap();
+    let install = || {
+        publish::install_with(
+            &world.prefix,
+            root,
+            std::slice::from_ref(&staged),
+            &mut world.services(),
+            |_| Ok(()),
+        )
+    };
+    let error = install()
+        .err()
+        .expect("loaded format-1 service must refuse");
+    assert!(
+        error.to_string().contains("state upgrade --dry-run"),
+        "{error}"
+    );
+    assert_eq!(before, publish::current(&manager).unwrap());
+    assert!(world.manager.loaded.borrow().contains(&world.running));
+    assert!(world.manager.start_attempts.borrow().is_empty());
+    assert!(!manager.join(PENDING).exists());
+
+    world.manager.loaded.borrow_mut().remove(&world.running);
+    install().unwrap();
+    assert_ne!(before, publish::current(&manager).unwrap());
+    assert!(world.manager.loaded.borrow().is_empty());
+    assert_eq!(fs::read(state.join("format")).unwrap(), br#"{"format":1}"#);
+}

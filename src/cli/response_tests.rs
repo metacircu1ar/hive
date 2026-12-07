@@ -51,7 +51,8 @@ impl Stub {
         let worker = thread::spawn(move || {
             let deadline = Instant::now() + Duration::from_secs(5);
             let mut requests = Vec::new();
-            for response in responses {
+            let mut responses = responses.into_iter().peekable();
+            while responses.peek().is_some() {
                 let Some(mut stream) = crate::test_support::wait_until(
                     deadline.saturating_duration_since(Instant::now()),
                     Duration::from_millis(1),
@@ -77,7 +78,16 @@ impl Stub {
                     .unwrap();
                 let mut line = String::new();
                 BufReader::new(&stream).read_line(&mut line).unwrap();
-                requests.push(serde_json::from_str(&line).unwrap());
+                let request: Value = serde_json::from_str(&line).unwrap();
+                if request["id"] == "hive-control-protocol-probe" && request["args"]["op"] == "ping"
+                {
+                    let hash = "a".repeat(64);
+                    let ping = json!({"status":"running","binary_sha256":hash,"provider_selection":{"codex":hash,"claude":hash,"antigravity":hash},"protocols":{"minimum":1,"maximum":2}});
+                    writeln!(stream, "{ping}").unwrap();
+                    continue;
+                }
+                let response = responses.next().unwrap();
+                requests.push(request);
                 if !delay.is_zero() {
                     thread::sleep(delay);
                 }

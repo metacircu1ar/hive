@@ -363,7 +363,8 @@ async fn read_request(read: tokio::net::unix::OwnedReadHalf) -> Result<IncomingR
         .ok_or_else(identity_error)?;
     hive_input::validate::request_id(id).map_err(|cause| identity_error().with_source(cause))?;
     let id = id.clone();
-    let args = RequestEnvelope::new(request_data.args);
+    let args =
+        RequestEnvelope::new(request_data.args).with_control_protocol(Some(request_data.protocol));
     Ok(IncomingRequest { id, args })
 }
 struct ClientRequest<'a> {
@@ -400,6 +401,32 @@ impl ClientRequest<'_> {
             pool,
         } = self;
         match &args.request {
+            Request::VerifyAntigravity(probe) => {
+                if args.control_protocol == Some(1) {
+                    return Err(super::super::legacy::provider_required());
+                }
+                let probe = probe.clone();
+                let inputs = shared
+                    .with({
+                        let probe = probe.clone();
+                        move |core| super::super::antigravity_canary::Inputs::capture(core, &probe)
+                    })
+                    .await?;
+                let permit = SANDBOX_PROBES.try_acquire().map_err(|_| {
+                    Error::profile_busy(
+                        "Another auth operation owns this profile. Retry after it finishes.",
+                    )
+                })?;
+                return tokio::task::spawn_blocking(move || {
+                    let _permit = permit;
+                    inputs.run(&probe)
+                })
+                .await
+                .map_err(|e| {
+                    Error::state_io("Native sandbox diagnostic did not finish.").with_source(e)
+                })?
+                .map(wire::Output::plain);
+            }
             Request::SandboxProbe => {
                 return sandbox_probe(reader, crate::config::Provider::Codex)
                     .await
@@ -410,12 +437,38 @@ impl ClientRequest<'_> {
                     .await
                     .map(wire::Output::plain);
             }
-            Request::Live(live) => return live_items(shared, live).await.map(wire::Output::plain),
+            Request::Live(live) => {
+                if args.control_protocol == Some(1) {
+                    let target = live
+                        .target
+                        .required(api::InputContext::Live, "/target")?
+                        .to_owned();
+                    shared
+                        .with(move |core| super::super::legacy::agent(core.store(), &target))
+                        .await?;
+                }
+                return live_items(shared, live).await.map(wire::Output::plain);
+            }
             Request::Tree(_) => return tree(shared, reader, args).await.map(wire::Output::plain),
             Request::Attach(_) => {
                 return attach(shared, reader, args).await.map(wire::Output::plain);
             }
-            Request::Usage(args) => return usage(pool, reader, args).map(wire::Output::plain),
+            Request::Usage(input) => {
+                let report = usage(pool, reader, input)?;
+                if args.control_protocol == Some(1) {
+                    if let Some(profile) = input
+                        .auth
+                        .as_str()
+                        .and_then(|name| reader.config().auth_profiles.get(name))
+                    {
+                        super::super::legacy::provider(Some(profile.provider))?;
+                    }
+                    for item in &report.usage {
+                        super::super::legacy::provider(Some(item.provider))?;
+                    }
+                }
+                return Ok(wire::Output::plain(report));
+            }
             _ => {}
         }
         self.dispatch(id, args, cleanup_request_id).await
@@ -435,6 +488,7 @@ impl ClientRequest<'_> {
         let gc = matches!(&args.request, Request::Gc(g) if g.dry_run.copied() != Some(true));
         let purge = matches!(&args.request, Request::Purge(p) if p.dry_run.copied() != Some(true));
         let status = matches!(args.request, Request::Ping);
+        let legacy = args.control_protocol == Some(1);
         let crate::runtime::reader::Reply { value } = if args.request.is_read_only() {
             reader.request(&hub::Caller::Human, args).await?
         } else {
@@ -458,6 +512,13 @@ impl ClientRequest<'_> {
                 .map_err(purge_cleanup_error)?;
         }
         let runtime_resources = status.then(|| pool.snapshot());
+        if let Some(resources) = &runtime_resources
+            && legacy
+        {
+            for observed in &resources.provider_versions {
+                super::super::legacy::provider(Some(observed.registry.provider))?;
+            }
+        }
         let native_cleanup = if let Some(key) = cleanup_request_id {
             native_cleanup_receipt(shared, key.to_owned()).await?
         } else {
@@ -515,12 +576,16 @@ async fn sandbox_probe(
             match provider {
                 Provider::Codex => "codex_not_configured",
                 Provider::Claude => "claude_not_configured",
+                Provider::Antigravity => "antigravity_not_configured",
             },
         ));
     }
     let selected = match provider {
         Provider::Codex => reader.probe_binary(),
         Provider::Claude => reader.claude_probe_binary(),
+        Provider::Antigravity => {
+            return Ok(Report::new(Outcome::Unsupported, None, "acp_unverified"));
+        }
     };
     let binary = match selected {
         Ok(binary) => binary,

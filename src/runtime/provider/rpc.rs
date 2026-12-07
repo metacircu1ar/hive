@@ -66,6 +66,7 @@ const PIPE_DRAIN_BUDGET: i32 = 32;
 // Maximum encoded frame size accepted from or sent to the provider.
 const FRAME_LIMIT: usize = crate::limits::JOIN_TRANSPORT_BYTES;
 pub(crate) struct Rpc {
+    antigravity: Option<Box<super::antigravity::Codec>>,
     pub(crate) initialization: Option<Value>,
     claude: Option<super::claude::Codec>,
     outbox: Outbox,
@@ -160,6 +161,11 @@ impl Rpc {
         }
         Ok(())
     }
+    pub(crate) fn acp_denied_probe(&self) -> bool {
+        self.antigravity
+            .as_ref()
+            .is_some_and(|codec| codec.denied_probe())
+    }
     pub(crate) fn pid(&self) -> u32 {
         self.pipes.child.id()
     }
@@ -181,6 +187,10 @@ impl Rpc {
     pub(crate) fn buffered(&self) -> bool {
         // Deltas read during a call or after a budgeted drain still need a pass.
         !self.pending.is_empty()
+            || self
+                .antigravity
+                .as_ref()
+                .is_some_and(|codec| codec.buffered())
             || !self.deltas.is_empty()
             || !self.outbox.frames.is_empty()
             || self.pipes.buffer.contains(&b'\n')

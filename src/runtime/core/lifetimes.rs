@@ -32,6 +32,7 @@ impl Core {
         &self,
         request_id: &str,
         args: &crate::runtime::api::PurgeArgs,
+        protocol: Option<u32>,
     ) -> Result<crate::runtime::api::PurgeResponse> {
         let options = args.options()?;
         self.store.purge(
@@ -40,6 +41,7 @@ impl Core {
                 .required(crate::runtime::api::InputContext::Purge, "/target")?,
             options,
             &self.running,
+            protocol,
         )
     }
 

@@ -35,6 +35,7 @@ impl Snapshot {
                 &self.provider_selection.claude,
             ]
             .into_iter()
+            .chain(self.provider_selection.antigravity.iter())
             .any(|digest| {
                 digest.len() != 64
                     || !digest
@@ -126,6 +127,10 @@ impl Expected {
                 Some("--codex-bin")
             } else if providers.claude != snapshot.provider_selection.claude {
                 Some("--claude-bin")
+            } else if snapshot.provider_selection.antigravity.is_some()
+                && providers.antigravity != snapshot.provider_selection.antigravity
+            {
+                Some("--agy-bin")
             } else {
                 None
             }

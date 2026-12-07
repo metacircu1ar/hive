@@ -1,0 +1,23 @@
+{
+  "initialize": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": true,
+      "sessionCapabilities": {"resume": {}, "fork": {}, "close": {}},
+      "_meta": {"antigravity": {"systemPrompt": {"append": true}, "tier": true}}
+    }
+  },
+  "session": {
+    "_meta": {"antigravity": {"tier": {"id": "g1-plus-tier"}}},
+    "models": {"availableModels": [
+      {"modelId": "gemini-4-hydrogen-low"},
+      {"modelId": "gemini-4-hydrogen-medium"}
+    ]},
+    "configOptions": [
+      {"id": "model", "type": "select", "currentValue": "gemini-4-hydrogen", "options": [{"value": "gemini-4-hydrogen"}]},
+      {"id": "thought_level", "type": "select", "currentValue": "medium", "options": [{"value": "low"}, {"value": "medium"}]},
+      {"id": "mode", "type": "select", "currentValue": "default", "options": [{"value": "default"}]}
+    ]
+  },
+  "usage": {"inputTokens": 9, "outputTokens": 3, "thoughtTokens": 2, "cachedReadTokens": 0, "cachedWriteTokens": 0, "totalTokens": 14}
+}

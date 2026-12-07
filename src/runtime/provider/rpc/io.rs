@@ -33,13 +33,20 @@ impl Rpc {
     pub(crate) fn send(&mut self, value: super::outgoing::OutgoingFrame) -> Result<()> {
         let result = self.send_inner(value);
         if result.as_ref().is_err_and(|e| {
-            !matches!(e, Error::ProviderExited { .. }) || !self.claude_preinput_rejected()
+            !(self.antigravity.is_some() && e.input_was_not_submitted()
+                || matches!(e, Error::ProviderExited { .. }) && self.claude_preinput_rejected())
         }) {
             self.protocol_uncertain = true;
         }
         result
     }
     fn send_inner(&mut self, value: super::outgoing::OutgoingFrame) -> Result<()> {
+        if let Some(codec) = &mut self.antigravity {
+            if self.protocol_uncertain {
+                return Err(protocol());
+            }
+            return codec.send(value, self.io_deadline);
+        }
         let Some(codec) = &mut self.claude else {
             return self.write(api::value(value));
         };
@@ -203,6 +210,9 @@ impl Rpc {
     }
     pub(crate) fn wait(&self, wake: Option<BorrowedFd<'_>>, timeout: Duration) -> Result<()> {
         let timeout = self.wait_budget(timeout);
+        if let Some(codec) = &self.antigravity {
+            return codec.wait(wake, timeout);
+        }
         if !self.outbox.frames.is_empty()
             || self.pipes.buffer.contains(&b'\n')
             || self.claude.as_ref().is_some_and(Codec::buffered)
@@ -228,6 +238,13 @@ impl Rpc {
         os::poll_readable(pipes, timeout).map_err(|cause| protocol().with_source(cause))
     }
     pub(super) fn read_next(&mut self) -> Result<Option<IncomingFrame>> {
+        if let Some(codec) = &mut self.antigravity {
+            let Some(value) = codec.next()? else {
+                return Ok(None);
+            };
+            self.read_seq += 1;
+            return Ok(Some(IncomingFrame::parse(value).with_seq(self.read_seq)));
+        }
         if let Some(codec) = &mut self.claude {
             codec.guard.service()?;
             let mut responses = codec.poll_branch().inspect_err(|_| {

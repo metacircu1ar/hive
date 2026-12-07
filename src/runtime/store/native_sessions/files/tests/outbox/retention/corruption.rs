@@ -52,6 +52,7 @@ fn corrupt_generation_case(operation: &str, dry_run: bool, shared: bool) {
                         keep_native_history: true,
                     },
                     &HashSet::new(),
+                    None,
                 )
                 .map(|_| ())
             } else {
@@ -59,7 +60,7 @@ fn corrupt_generation_case(operation: &str, dry_run: bool, shared: bool) {
                     "before":10,"dry_run":dry_run,"keep_native_history":true
                 }))
                 .unwrap();
-                s.gc("corrupt", &args, &HashSet::new()).map(|_| ())
+                s.gc("corrupt", &args, &HashSet::new(), None).map(|_| ())
             }
         })
         .unwrap_err();

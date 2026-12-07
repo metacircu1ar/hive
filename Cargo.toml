@@ -4,7 +4,7 @@ version.workspace = true
 edition = "2024"
 license = "MIT"
 rust-version = "1.89"
-description = "Persistent Codex and Claude agents with shared coordination"
+description = "Persistent Codex, Claude and Gemini agents with shared coordination"
 publish = false
 default-run = "hivectl"
 autobins = false
@@ -23,7 +23,7 @@ default-members = [".", "comb", "comb-protocol"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 
 [features]
 default = ["comb"]

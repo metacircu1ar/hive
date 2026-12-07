@@ -21,6 +21,7 @@ pub(crate) use crate::provider_support::wire::outgoing;
 pub(in crate::runtime) use lenient::drift;
 
 pub(crate) use crate::provider_support::wire::{ClientMethod, ServerMethod};
+pub(crate) use incoming::validate_model_input;
 pub(crate) use incoming::{IncomingFrame, Model, ParamsRef, Response, validate_model};
 
 #[cfg(test)]

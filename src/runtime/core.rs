@@ -199,10 +199,26 @@ impl Core {
         if caller.is_system() {
             args.request.caller_policy(caller)?;
         }
+        let stamp = self.replay_stamp(caller, args)?;
         self.store
-            .prior(caller.name(), id, &args.fingerprint())
+            .prior_protocol(caller.name(), id, &args.fingerprint(), stamp)
             .map(|response| response.map(api::Response::Recorded))
     }
+
+    pub(super) fn requires_v1(&self, caller: &Caller, args: &RequestEnvelope) -> Result<bool> {
+        Ok(!caller.is_system() && self.replay_stamp(caller, args)? == 1)
+    }
+
+    fn replay_stamp(&self, caller: &Caller, args: &RequestEnvelope) -> Result<u32> {
+        match caller {
+            Caller::Human => Ok(args
+                .control_protocol
+                .unwrap_or(crate::compatibility::CONTROL_PROTOCOL)),
+            Caller::System => Ok(1),
+            Caller::Agent { id, .. } => Ok(self.store.agent_catalog(id)?.number()),
+        }
+    }
+
     pub(super) fn dispatch(
         &mut self,
         caller: &Caller,
@@ -220,8 +236,9 @@ impl Core {
             return self.operation(caller, id, args, facts);
         }
         let body = args.fingerprint();
+        let stamp = self.replay_stamp(caller, args)?;
         // Deduplication precedes lifecycle checks: successful retries survive completion.
-        if let Some(old) = self.store.prior(caller.name(), id, &body)? {
+        if let Some(old) = self.store.prior_protocol(caller.name(), id, &body, stamp)? {
             return Ok(api::Response::Recorded(old));
         }
         self.atomic(|core| {
@@ -231,7 +248,8 @@ impl Core {
             // Request replay is a durable serialization boundary. Retain that
             // canonical value for the eventual transport instead of encoding twice.
             let result = core.operation(caller, id, args, facts)?.into_value();
-            core.store.remember(caller.name(), id, &body, &result)?;
+            core.store
+                .remember_protocol(caller.name(), id, &body, &result, stamp)?;
             Ok(api::Response::Recorded(result))
         })
     }
@@ -244,13 +262,22 @@ impl Core {
     ) -> Result<api::Response> {
         envelope.request.caller_policy(caller)?;
         check_writer_request(&envelope.request)?;
+        let legacy = self.requires_v1(caller, envelope)?;
+        if legacy {
+            super::legacy::request(&self.store, &self.config, caller, &envelope.request)?;
+        }
         if envelope.request.is_read_only() {
-            return super::read_api::dispatch(
+            let reply = super::read_api::dispatch(
                 &self.store,
                 &envelope.request,
                 self.verification.as_ref(),
                 &self.config,
-            );
+            )?
+            .for_v1(legacy.then(|| super::legacy::View::for_caller(caller)))?;
+            if legacy {
+                super::legacy::page(&self.store, &reply)?;
+            }
+            return Ok(reply);
         }
         self.mutate(caller, request_id, envelope, facts)
     }
@@ -293,7 +320,9 @@ impl Core {
                 .send(caller, args, facts.attachments(envelope)?)
                 .map(api::Response::from),
             Request::Ask(args) => self.ask(caller, args).map(api::Response::from),
-            Request::Respond(args) => self.respond(args).map(api::Response::from),
+            Request::Respond(args) => self
+                .respond(args, envelope.control_protocol)
+                .map(api::Response::from),
             Request::SetOptions(args) => self
                 .set_options(caller, args, facts)
                 .map(api::Response::from),
@@ -304,10 +333,12 @@ impl Core {
             }
             Request::Complete(args) => self.complete(caller, args).map(api::Response::from),
             Request::Terminate(args) => self.terminate(caller, args).map(api::Response::from),
-            Request::Purge(args) => self.purge(request_id, args).map(api::Response::from),
+            Request::Purge(args) => self
+                .purge(request_id, args, envelope.control_protocol)
+                .map(api::Response::from),
             Request::Gc(args) => self
                 .store
-                .gc(request_id, args, &self.running)
+                .gc(request_id, args, &self.running, envelope.control_protocol)
                 .map(api::Response::from),
             Request::Stop(args) => self
                 .control(caller, args, ControlOperation::Stop, facts)

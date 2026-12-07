@@ -58,7 +58,7 @@ pub(super) use sql::sqlite_code;
 mod scheduled;
 pub(crate) use crate::state::database::check_existing_format;
 use crate::state::database::schema;
-use agents::decode_agent;
+pub(crate) use agents::decode_agent;
 pub use files::Queries;
 pub(crate) use messages::{Input, Priority};
 pub use messages::{Message, TurnReservation};
@@ -136,6 +136,7 @@ impl PageBudget {
     }
 }
 impl Queries {
+    #[cfg(test)]
     pub fn prior(&self, sender: &str, id: &str, body: &str) -> Result<Option<Value>> {
         self.prior_protocol(sender, id, body, crate::compatibility::CONTROL_PROTOCOL)
     }
@@ -244,16 +245,32 @@ impl Store {
         self.connection.total_changes()
     }
 
+    #[cfg(test)]
     pub fn remember(&self, sender: &str, id: &str, body: &str, result: &Value) -> Result<()> {
+        self.remember_protocol(
+            sender,
+            id,
+            body,
+            result,
+            crate::compatibility::CONTROL_PROTOCOL,
+        )
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "All five columns form the stored deduplication receipt, including the original wire version."
+    )]
+    pub fn remember_protocol(
+        &self,
+        sender: &str,
+        id: &str,
+        body: &str,
+        result: &Value,
+        protocol: u32,
+    ) -> Result<()> {
         self.execute_cached(
             queries::REMEMBER_REQUEST,
-            params![
-                sender,
-                id,
-                body,
-                result.to_string(),
-                crate::compatibility::CONTROL_PROTOCOL
-            ],
+            params![sender, id, body, result.to_string(), protocol],
         )?;
         Ok(())
     }

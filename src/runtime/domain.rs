@@ -772,9 +772,15 @@ mod tests {
     ];
 
     const NON_STATE_LITERALS: &[&str] = &[
+        // Approval origin discriminators and SQLite JSON type/path arguments.
+        "ask",
+        "acp",
+        "text",
+        "$",
         // Fixed recovery markers are checked by the RecoveryFence projection test.
         "execution_cleanup_uncertain",
         "branch_creation_uncertain",
+        "$.tool_catalog",
         "$.auth_cutoff_turn",
         "$.auth_generation",
         "$.auth_switch_pending.target",
@@ -880,6 +886,7 @@ mod tests {
                     && ![
                         crate::config::Provider::Codex,
                         crate::config::Provider::Claude,
+                        crate::config::Provider::Antigravity,
                     ]
                     .iter()
                     .any(|provider| provider.as_str() == *value)
@@ -887,6 +894,7 @@ mod tests {
                     && crate::runtime::api::joins::JoinState::parse(value).is_none()
                     && crate::runtime::api::joins::JoinOutcome::parse(value).is_none()
                     && crate::runtime::branching::BranchPhase::parse(value).is_none()
+                    && crate::approvals::NativeDelivery::parse(value).is_none()
                     && crate::approvals::ApprovalState::parse(value).is_none()
                     && crate::approvals::ApprovalAction::parse(value).is_none()
                     && crate::runtime::auth_fallback::AvailabilityState::parse(value).is_none()

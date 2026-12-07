@@ -1,0 +1,47 @@
+{
+  "control": [
+    {
+      "request": {
+        "protocol": 1,
+        "id": "ping-v1",
+        "args": {
+          "op": "ping"
+        }
+      },
+      "expect": {
+        "/agent_catalog": 1,
+        "/state_format": 2,
+        "/protocols/minimum": 1,
+        "/protocols/maximum": 2
+      }
+    },
+    {
+      "request": {
+        "protocol": 2,
+        "id": "ping-v2",
+        "args": {
+          "op": "ping"
+        }
+      },
+      "expect": {
+        "/agent_catalog": 2,
+        "/state_format": 2,
+        "/protocols/minimum": 1,
+        "/protocols/maximum": 2
+      }
+    },
+    {
+      "request": {
+        "protocol": 3,
+        "id": "future-spawn",
+        "args": {
+          "op": "spawn",
+          "body": "must not run"
+        }
+      },
+      "expect": {
+        "/error/code": "incompatible_protocol"
+      }
+    }
+  ]
+}

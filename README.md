@@ -19,11 +19,11 @@ read-only Claude reviewer, then asks you before writing the changelog
 [Quick start](#quick-start) · [Why Hive](#why-hive) · [CLI reference](docs/cli-reference.md) ·
 follow new versions with **Watch → Custom → Releases**
 
-Hive runs Codex and Claude agents as persistent, separately addressable
+Hive runs Codex, Claude and Google Antigravity (Gemini) agents as persistent, separately addressable
 conversations. A local daemon owns provider processes, schedules work, stores
 messages and results, and resumes conversations when more input arrives. Agents
-can delegate work, exchange reviews, ask a human questions, and branch an existing
-conversation into a new agent.
+can delegate work, exchange reviews and ask a human questions. Codex and Claude
+can also branch a conversation into a new agent.
 
 An **agent ID** survives unloading and orderly daemon restarts. Use
 `hivectl daemon restart` to stop the daemon, confirm cleanup, and start the selected
@@ -53,7 +53,7 @@ commands.
 
 For source installation and supported systems, see [installation](docs/platforms-and-installation.md).
 For an incompatible state directory, follow [fresh-state setup](docs/platforms-and-installation.md#incompatible-state).
-Hive 0.1.0 is the first supported release; see the [compatibility policy](docs/compatibility.md).
+Upgrading from 0.1.0 requires an offline state upgrade. Follow the [service and state upgrade steps](docs/setup.md#upgrade-and-uninstall).
 
 | Part | Install choice | Included capability |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ Install Hive for macOS Apple Silicon or Linux arm64. Linux x86_64 archives are
 experimental while notebook acceptance is pending:
 
 ```sh
-HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.1.0
+HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.0
 curl -fsSLO "$HIVE_RELEASE/install.sh"
 sh install.sh --from "$HIVE_RELEASE" --prefix "$HOME/.local" --comb
 # Core Hive plus standalone Comb:
@@ -127,7 +127,7 @@ batch targeting a held agent is rejected atomically.
 Install the current release with `curl` and follow the setup wizard:
 
 ```sh
-HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.1.0
+HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.0
 curl -fsSLO "$HIVE_RELEASE/install.sh"
 sh install.sh --from "$HIVE_RELEASE" --comb
 export PATH="$HOME/.local/bin:$PATH"
@@ -229,6 +229,17 @@ work move to the other members at their next turn boundary, and idle agents keep
 their conversation. `hivectl auth groups` shows each member's load, and agent `status`
 shows why its login was chosen. An `ordered` group uses its members as a fallback
 chain instead. See [login groups](docs/cli-reference.md#login-groups).
+
+## Run a Gemini agent
+
+Hive connects to Google's Antigravity CLI (`agy`) through the Agent Client Protocol
+(ACP). Use an isolated Google subscription profile and a read-only agent. Once
+the running daemon has verified hosted tools for your model and effort, Gemini
+agents can spawn workers, exchange Hive messages and ask for approvals. Each
+loaded conversation uses one provider process. Hive opens native sessions in a
+private directory so the agent's project cannot install Antigravity hooks. See the
+[setup walkthrough](docs/setup.md#google-antigravity) and
+[capability table](docs/cli-reference.md#google-antigravity-capabilities).
 
 ## API-key profiles
 
@@ -402,7 +413,7 @@ fixed agent-start rate across storage devices.
 See [provider compatibility](docs/compatibility.md) for version admission and
 provider-specific capability limits.
 
-Current scope: Codex and Claude subscription/API-key agents, flat visibility, parent-bound
+Current scope includes Codex and Claude subscription/API-key agents, Antigravity subscription agents, flat visibility, parent-bound
 lifetimes, durable asynchronous messages, joined batches, external calls, approvals, Codex branching,
 Claude branching with copied-history checks, manual and grouped login changes. Graphs, graph permissions,
 and cross-login native history cloning are not implemented. Do not infer an
@@ -414,8 +425,7 @@ Keep private state and credentials out of source control.
 
 ## Security model
 
-Hive gives the same guarantees as running that many Claude Code or Codex
-instances yourself. It adds no isolation between agents.
+Hive relies on each provider’s native execution policy. All hosted agents can address each other.
 
 - Each agent is confined only by its provider's sandbox and tool policy: the
   `workspace-write` or `read-only` sandbox chosen at spawn, and the provider's

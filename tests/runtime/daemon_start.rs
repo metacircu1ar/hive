@@ -85,7 +85,10 @@ fn daemon_start_initializes_a_fresh_root_before_creating_its_log() {
         || (!f.root.join("runtime/control.sock").exists()).then_some(()),
     );
     assert!(output.status.success(), "{output:?}");
-    assert_eq!(marker.unwrap(), b"{\"format\":1}\n");
+    assert_eq!(
+        marker.unwrap(),
+        format!("{{\"format\":{}}}\n", hive::compatibility::STATE.current).as_bytes()
+    );
     assert!(shutdown.is_ok(), "{shutdown:?}");
     assert!(stopped.is_some(), "fresh daemon did not remove its socket");
     State::new(f.root.clone()).unwrap().check_format().unwrap();
@@ -149,8 +152,14 @@ fn explicit_restart_waits_for_cleanup_and_preserves_saved_agents() {
     let second = observed.unwrap();
     assert_ne!(first["pid"], second["pid"]);
     assert_eq!(first["binary_sha256"], second["binary_sha256"]);
-    assert_eq!(second["protocols"], json!({"minimum":1,"maximum":1}));
-    assert_eq!(second["agent_catalog"], 1);
+    assert_eq!(
+        second["protocols"],
+        json!(hive::compatibility::CONTROL_RANGE)
+    );
+    assert_eq!(
+        second["agent_catalog"],
+        hive::compatibility::AGENT_CATALOG.current
+    );
     assert!(agent_status.unwrap().get("error").is_none());
     assert!(shutdown.is_ok());
     assert!(stopped.is_some());

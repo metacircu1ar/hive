@@ -105,6 +105,9 @@ impl Lifecycle for Services {
         for ownership in &self.held {
             let held = present(ownership)?;
             let loaded = held.loaded(runner)?;
+            if loaded && change.operation == Operation::Install {
+                check_restart_format(held.spec(), &change.manager.join(&change.next))?;
+            }
             let health = (self.health)(held.spec())?;
             if health.ready && !loaded {
                 return Err(
@@ -191,6 +194,48 @@ impl Lifecycle for Services {
         self.clear_journal()
     }
 }
+/// A loaded daemon will be restarted at publication. If its on-disk state needs
+/// an offline migration, leave the current service running and the pointer intact.
+fn check_restart_format(spec: &Spec, staged: &Path) -> Result<()> {
+    let ("hive", [_, state]) = (spec.scope.product.as_str(), spec.scope.paths.as_slice()) else {
+        return Ok(());
+    };
+    let Some(marker) = files::json::<hive_input::compatibility::Marker>(&state.join("format"))?
+    else {
+        return Ok(());
+    };
+    #[derive(serde::Deserialize)]
+    struct Identity {
+        formats: Vec<Format>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Format {
+        name: String,
+        current: u32,
+    }
+    let executable = staged.join("bin/hivectl");
+    let output = crate::native::capture(
+        executable
+            .to_str()
+            .ok_or("Non-UTF8 staged Hive executable")?,
+        &["version".into(), "--json".into()],
+        PROBE_TIMEOUT,
+    )?;
+    if output.code != 0 {
+        return Err("Cannot establish the staged Hive state format before service restart".into());
+    }
+    let identity: Identity = serde_json::from_str(&output.stdout)?;
+    let target = identity
+        .formats
+        .iter()
+        .find(|format| format.name == "state")
+        .ok_or("Staged Hive did not report its state format")?;
+    if target.current != marker.format {
+        return Err("The loaded Hive service uses a different state format. Stop it with the installed hivectl service stop, install with --no-setup, and inspect hivectl state upgrade --dry-run before restarting the service. Use the service's original --config and --state-dir.".into());
+    }
+    Ok(())
+}
+
 fn probe(spec: &Spec) -> Result<Health> {
     let mut args = match (spec.scope.product.as_str(), spec.scope.paths.as_slice()) {
         ("hive", [config, state]) => vec![

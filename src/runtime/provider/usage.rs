@@ -21,12 +21,7 @@ const BALANCE_CHARS: usize = 32;
 const FIVE_HOURS: u64 = 300;
 const SEVEN_DAYS: u64 = 10_080;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Provider {
-    Codex,
-    Claude,
-}
+use crate::config::Provider;
 
 /// Snapshots by login and credential generation: a repaired login runs its
 /// old and new generations side by side, each with its own account.

@@ -151,6 +151,14 @@ pub(crate) fn peer(stream: &UnixStream, expected: &Path, provider: u32) -> io::R
     }
     Err(invalid())
 }
+pub(crate) fn acp_peer(socket: &UnixStream, binary: &Path, provider: u32) -> io::Result<()> {
+    let identity = peer(socket, binary, provider)?;
+    if parent_group(identity.pid)?.parent == provider {
+        Ok(())
+    } else {
+        Err(invalid())
+    }
+}
 pub(crate) fn child(peer: &Peer, local: u32) -> io::Result<u32> {
     #[cfg(target_os = "macos")]
     let host = local;

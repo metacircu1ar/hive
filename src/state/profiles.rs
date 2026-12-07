@@ -91,11 +91,18 @@ impl State {
         ))
     }
     fn load_index(&self, check_database: bool, replaced: super::Replaced) -> Result<Option<Index>> {
+        super::format::check(&self.root)?;
+        self.load_index_body(check_database, replaced)
+    }
+    fn load_index_body(
+        &self,
+        check_database: bool,
+        replaced: super::Replaced,
+    ) -> Result<Option<Index>> {
         if !super::recovery::exists(&self.root)? {
             return Ok(None);
         }
         check_path(&self.root, true)?;
-        super::format::check(&self.root)?;
         let path = self.root.join("index.json");
         if !super::recovery::exists(&path)? {
             if check_database {
@@ -115,8 +122,23 @@ impl State {
     }
     /// Migration inspects SQLite only through a private snapshot. Even a
     /// read-only connection can create or update the original WAL's SHM file.
-    pub(super) fn migration_index(&self) -> Result<Index> {
-        self.validate_index(self.load_index(false, super::Replaced::Refuse)?)
+    pub(super) fn migration_index(&self, format: u32) -> Result<Index> {
+        let index = self.validate_index(self.load_index_body(false, super::Replaced::Refuse)?)?;
+        if format == super::format::RELEASED_V1
+            && index
+                .profiles
+                .values()
+                .chain(
+                    index
+                        .generations
+                        .values()
+                        .map(|generation| &generation.binding),
+                )
+                .any(|binding| !binding.profile.released_v1())
+        {
+            return Err(unsupported_format());
+        }
+        Ok(index)
     }
     /// Replacement discovery holds no old-root locks and never opens its SQLite.
     pub(super) fn controller_index(&self) -> Result<Index> {
@@ -255,6 +277,55 @@ impl State {
             Ok(None)
         }
     }
+    /// Rotate only an idle subscription. Old and new credential authorities are never
+    /// available together, even if agy uses a system keychain shared between homes.
+    pub(crate) fn renew_antigravity_login(&self, name: &str, old: &Binding) -> Result<Binding> {
+        if old.profile.provider != Provider::Antigravity
+            || old.profile.method != crate::config::Method::Subscription
+        {
+            return Err(corrupt());
+        }
+        let exclusive = self.operation(old, super::OperationKind::Login)?;
+        if exclusive.has_pending()? {
+            return Err(super::recovery_required());
+        }
+        let expected = self.update_index(|index| {
+            if index
+                .profiles
+                .get(name)
+                .is_none_or(|active| !active.same_identity(old))
+            {
+                return Err(super::recovery_required());
+            }
+            let prior = index.generation(old.id)?;
+            if prior.state != GenerationState::Active
+                || !prior.ever_authenticated
+                || prior.credential_fence
+            {
+                return Err(super::recovery_required());
+            }
+            // Registration can finish this intent after a crash. No Google credential is
+            // read, copied or removed, and no native process can use the old generation.
+            let (pending, _) = self.pending_binding(&old.profile, &HashSet::new())?;
+            let prior = index.generation_mut(old.id)?;
+            prior.state = GenerationState::Retired;
+            prior.credential_fence = true;
+            prior.authenticated = false;
+            let mut next = super::Generation::new(pending.clone(), name, None);
+            next.replaces = Some(old.id);
+            index.generations.insert(pending.id, next);
+            index.profiles.insert(name.to_owned(), pending.clone());
+            index.save()?;
+            Ok(pending.id)
+        })?;
+        exclusive.finish()?;
+        let binding = self.register(name, &old.profile)?;
+        if binding.id != expected {
+            return Err(super::recovery_required());
+        }
+        Ok(binding)
+    }
+
     pub fn register(&self, name: &str, profile: &Profile) -> Result<Binding> {
         profile.validate()?;
         if profile
@@ -285,6 +356,15 @@ impl State {
                     existing
                 }
                 None => {
+                    if profile.provider == Provider::Antigravity
+                        && profile.method == crate::config::Method::Subscription
+                        && index.generations.values().any(|g| {
+                            g.binding.profile.provider == Provider::Antigravity
+                                && g.binding.profile.method == crate::config::Method::Subscription
+                        })
+                    {
+                        return Err(Provider::acp_unverified());
+                    }
                     let (pending, _) = self.pending_binding(profile, &namespaces)?;
                     let id = pending.id;
                     index.generations.insert(
@@ -327,6 +407,7 @@ fn profile_index_requires_exact_fields_and_generation_state() {
             method: Method::Subscription,
             api_key_env: None,
             api_key_file: None,
+            adc: None,
         },
         ready: false,
         directory: PathBuf::from("/state/profiles/namespace"),

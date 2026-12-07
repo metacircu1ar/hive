@@ -1,6 +1,6 @@
 //! Validate only the generated hosted-tool vocabulary, without side effects.
 use super::{
-    TOOLS, Tool, catalog,
+    Tool, catalog,
     identity::{Argument, Field},
 };
 use crate::{
@@ -38,6 +38,7 @@ struct BatchHeader {
 struct Context<'a> {
     name: &'a str,
     prefix: &'a str,
+    catalog: &'static super::ToolCatalog,
 }
 impl Context<'_> {
     fn error(self, code: Code, field: &str, expected: &str) -> Error {
@@ -51,14 +52,31 @@ impl Context<'_> {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn validate_tool(name: &str, args: &Value) -> Result<()> {
-    let context = Context { name, prefix: "" };
+    validate_catalog_tool(crate::compatibility::AgentCatalog::CURRENT, name, args)
+}
+
+pub(crate) fn validate_catalog_tool(
+    version: crate::compatibility::AgentCatalog,
+    name: &str,
+    args: &Value,
+) -> Result<()> {
+    let context = Context {
+        name,
+        prefix: "",
+        catalog: super::catalog_for(version),
+    };
     let tool = Tool::parse(name).ok_or_else(|| unknown(context))?;
     validate_arguments(tool, args, context, false)
 }
 
 fn validate_arguments(name: Tool, args: &Value, context: Context<'_>, member: bool) -> Result<()> {
-    let schema = TOOLS.arguments.get(&name).ok_or_else(|| unknown(context))?;
+    let schema = context
+        .catalog
+        .arguments
+        .get(&name)
+        .ok_or_else(|| unknown(context))?;
     validate_object(name, schema, args, context, member)?;
     if name == Tool::Ask {
         // Only known, typed fields remain. The same content check runs after
@@ -135,6 +153,12 @@ fn validate_property(
     if let Some(choices) = &property.choices
         && !choices.contains(value)
     {
+        if matches!(name, Tool::Spawn | Tool::OptionsCatalog)
+            && key.name == "provider"
+            && value.as_str() == Some(crate::config::Provider::Antigravity.as_str())
+        {
+            return Err(crate::runtime::legacy::provider_required());
+        }
         return Err(context.error(
             Code::InvalidValue,
             &field,
@@ -222,8 +246,8 @@ fn array(key: Field<'_>, items: &[Value], context: Context<'_>) -> Result<()> {
                 batch_member(
                     operation,
                     Context {
-                        name: context.name,
                         prefix: &format!("/operations/{index}"),
+                        ..context
                     },
                 )?;
             }
@@ -311,8 +335,8 @@ fn object(
         &property.object,
         value,
         Context {
-            name: context.name,
             prefix: &prefix,
+            ..context
         },
         false,
     )?;

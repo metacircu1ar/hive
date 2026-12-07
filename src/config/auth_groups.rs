@@ -169,6 +169,11 @@ impl Config {
         let mut provider: Option<Provider> = None;
         for name in group.profiles() {
             let profile = self.profile(name)?;
+            if profile.provider == Provider::Antigravity {
+                return Err(Error::config_invalid(
+                    "Antigravity profiles cannot participate in authentication groups.",
+                ));
+            }
             if !seen.insert(name) || provider.is_some_and(|p| p != profile.provider) {
                 return Err(Error::config_invalid(
                     "Auth group members and paid_tail must be unique profiles of one provider.",

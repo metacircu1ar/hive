@@ -35,6 +35,7 @@ fn replacement_metadata_reopens_index_while_locked_readers_refuse_it() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();
@@ -51,10 +52,11 @@ fn replacement_metadata_reopens_index_while_locked_readers_refuse_it() {
         "unsafe_state"
     );
     assert_eq!(
-        replacing_index(&state, || state.migration_index())
-            .err()
-            .unwrap()
-            .code(),
+        replacing_index(&state, || state
+            .migration_index(crate::compatibility::STATE.current))
+        .err()
+        .unwrap()
+        .code(),
         "unsafe_state"
     );
 }

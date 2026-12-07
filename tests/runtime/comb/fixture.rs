@@ -110,6 +110,8 @@ pub(super) fn spawn(f: &Harness, provider: Provider, reviewer: bool, actions: Va
         (Provider::Codex, true) => "reviewer",
         (Provider::Claude, false) => "claude",
         (Provider::Claude, true) => "claude-reviewer",
+        (Provider::Antigravity, false) => "antigravity",
+        (Provider::Antigravity, true) => "antigravity-reviewer",
     };
     f.ok(
         json!({"op":"spawn","role":role,"lifetime":"independent","cwd":f.tmp.path(),

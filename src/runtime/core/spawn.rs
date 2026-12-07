@@ -40,7 +40,20 @@ impl Core {
     ) -> Result<api::SpawnResponse> {
         let choice = self.spawn_choice(args, envelope, facts)?;
         let identity = self.spawn_identity(caller, &choice)?;
-        let plan = self.build_spawn_plan(args, choice, identity)?;
+        let caller_catalog = match identity.parent.as_ref() {
+            Some(parent) => parent.tool_catalog,
+            None if envelope.control_protocol == Some(1) => crate::compatibility::AgentCatalog::V1,
+            None => crate::compatibility::AgentCatalog::CURRENT,
+        };
+        if caller_catalog == crate::compatibility::AgentCatalog::V1
+            && let Some(source) = choice.source
+        {
+            source.agent.tool_catalog.require_v1(&source.agent.id)?;
+        }
+        let catalog = choice
+            .source
+            .map_or(caller_catalog, |s| s.agent.tool_catalog);
+        let plan = self.build_spawn_plan(args, choice, identity, catalog)?;
         self.persist_spawn(caller, args, plan, facts.attachments(envelope)?)
     }
     fn spawn_choice<'a>(
@@ -56,6 +69,7 @@ impl Core {
         }
         let proof = facts.spawn(envelope)?;
         let resolved = proof.resolved.clone()?;
+
         if let Some((id, selection)) = &proof.parent_options {
             let current = self.store.agent(id)?;
             if &crate::runtime::branching::effective_selection(&current) != selection {
@@ -167,6 +181,7 @@ impl Core {
         args: &SpawnArgs,
         choice: SpawnChoice<'_>,
         identity: SpawnIdentity,
+        catalog: crate::compatibility::AgentCatalog,
     ) -> Result<SpawnPlan> {
         let SpawnChoice {
             proof: _,
@@ -201,6 +216,7 @@ impl Core {
                 .map(str::to_owned)
                 .or_else(|| source.and_then(|s| s.agent.role.clone())),
             branched_from_agent_id: source.map(|s| s.agent.id.clone()),
+            tool_catalog: catalog,
             auth_group: self.config.auth_groups.contains_key(&resolved.auth),
             auth_decision,
             auth_checked_revision: self.store.auth_revision()?,
@@ -336,6 +352,7 @@ struct AgentSeed {
     one_shot: bool,
     role: Option<String>,
     branched_from_agent_id: Option<String>,
+    tool_catalog: crate::compatibility::AgentCatalog,
     auth_group: bool,
     auth_decision: Option<crate::runtime::auth_fallback::AuthDecision>,
     auth_checked_revision: u64,
@@ -349,7 +366,7 @@ impl AgentSeed {
         let resolved = self.resolved;
         let provider = identity.profile.provider;
         Agent {
-            tool_catalog: hive_input::compatibility::Exact,
+            tool_catalog: self.tool_catalog,
             id: self.id,
             comb: resolved.comb,
             mcp_servers: resolved.mcp_servers,

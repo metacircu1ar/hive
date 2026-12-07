@@ -14,6 +14,7 @@ fn duplicate_index_keys_including_decoded_uuid_collisions_refuse_without_rewriti
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();
@@ -55,6 +56,7 @@ fn index_updates_preserve_explicit_durability_on_error() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();

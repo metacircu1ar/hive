@@ -39,6 +39,9 @@ const _: () = assert!(FORK_RETRY_INITIAL.as_millis() < FORK_RETRY_MAX.as_millis(
 
 fn delegation(provider: Provider) -> &'static str {
     match provider {
+        Provider::Antigravity => {
+            "Use Hive tools for all delegation and reviews. Native Antigravity agents are disabled."
+        }
         Provider::Codex => {
             "Use Hive tools for all delegated work and reviews. Native Codex \
             subagents are disabled; use Hive to create persistent, addressable agents."
@@ -269,6 +272,7 @@ pub(crate) async fn execute_session(
         idle_seconds,
         thread_id: &thread_id,
         active: None,
+        native_permission: None,
         pending_steering: Vec::new(),
         #[cfg(feature = "comb")]
         pending_comb: Vec::new(),

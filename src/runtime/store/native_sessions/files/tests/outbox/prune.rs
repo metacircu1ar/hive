@@ -12,6 +12,7 @@ fn retired(root: &Path) -> (state::State, state::Binding, uuid::Uuid) {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();

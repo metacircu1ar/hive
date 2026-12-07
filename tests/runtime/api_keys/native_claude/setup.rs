@@ -151,6 +151,7 @@ fn configure(
         method: Method::ApiKey,
         api_key_env: None,
         api_key_file: Some(key),
+        adc: None,
     };
     let binding = State::new(f.root.clone())
         .unwrap()

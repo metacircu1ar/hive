@@ -9,6 +9,7 @@ fn missing_ready_ownership_marker_still_reports_recovery_required() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.register("main", &profile).unwrap();
     std::fs::remove_file(binding.directory.join("auth.lock")).unwrap();
@@ -41,6 +42,7 @@ fn ready_generation_readers_preserve_the_original_profile_contention_diagnostic(
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.register("main", &profile).unwrap();
     let operation = state

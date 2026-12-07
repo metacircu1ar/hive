@@ -12,7 +12,7 @@ WHERE agent = ?1
 
 pub(super) const APPROVAL: &str = "\nSELECT id, agent, execution, turn, title, message, \
     schema, destructive, state, action, content,\n    reason, created_at, closed_at, \
-    response_message\nFROM approvals\nWHERE id = ?1\n";
+    response_message, native_process, native_session, native_request, native_delivery\nFROM approvals\nWHERE id = ?1\n";
 
 pub(super) enum Selection {
     Pending,
@@ -37,7 +37,7 @@ pub(super) fn approvals(agent: Option<&str>, selection: Selection) -> String {
     };
     format!(
         "\nSELECT a.id, a.agent, g.role, a.title, a.destructive, a.state, a.action, \
-            a.created_at, a.closed_at,\n    g.name\nFROM approvals a\nJOIN(\n    \
+            a.created_at, a.closed_at,\n    g.name, a.native_delivery\nFROM approvals a\nJOIN(\n    \
             SELECT id, json_extract(data, '$.role') AS role, json_extract(data, \
             '$.name') AS name\n    FROM agents) g\nON g.id = a.agent\nWHERE {scope} \
             {state} (a.created_at, a.id) > (?2, ?3)\nORDER BY a.created_at, \
@@ -51,14 +51,15 @@ pub(super) const INSERT_APPROVAL: &str = "\nINSERT INTO approvals(id, agent, exe
 
 pub(super) const CLOSE_PENDING_APPROVAL: &str = r"
 UPDATE approvals
-SET state = ?2, closed_at = ?3
+SET state = ?2, closed_at = ?3,
+    native_delivery = CASE WHEN origin = 'acp' THEN 'invalidated' ELSE NULL END
 WHERE id = ?1
     AND state = 'pending'
 ";
 
 pub(super) const ANSWER_APPROVAL: &str = "\nUPDATE approvals\nSET state = 'answered', action = \
     ?2, content = ?3, reason = ?4, closed_at = ?5, response_message = ?6\nWHERE id = ?1\n    \
-    AND state = 'pending'\n";
+    AND state = 'pending' AND origin = 'ask'\n";
 
 pub(super) const ENQUEUE_APPROVAL_ANSWER: &str = r"
 UPDATE messages

@@ -54,6 +54,7 @@ fn api_source_status_uses_daemon_environment_and_rejects_profile_mismatch() {
         method: Method::ApiKey,
         api_key_env: Some("HIVE_API_TEST_KEY".into()),
         api_key_file: None,
+        adc: None,
     };
     f.edit_config(|config| {
         config["auth_profiles"]["envapi"] = serde_json::to_value(&profile).unwrap();

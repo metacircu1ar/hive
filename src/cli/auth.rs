@@ -153,6 +153,7 @@ pub(super) fn authentication(
             launcher: crate::launch::test_cache()?,
             codex: cli.codex_bin.clone(),
             claude: cli.claude_bin.clone(),
+            agy: cli.agy_bin.clone(),
             probe_timeout: Duration::from_secs(cli.probe_timeout),
             login_timeout: Duration::from_secs(cli.login_timeout),
             browser,

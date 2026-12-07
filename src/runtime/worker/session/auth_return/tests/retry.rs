@@ -48,6 +48,7 @@ async fn exhausted_snapshot_retries_release_the_turn_permit_and_wake_the_same_se
         interrupt_sent: false,
         admission: None,
         active: None,
+        native_permission: None,
         pending_steering: Vec::new(),
         #[cfg(feature = "comb")]
         pending_comb: Vec::new(),

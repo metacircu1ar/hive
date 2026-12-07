@@ -46,7 +46,10 @@ fn unknown_tool_diagnostics_keep_priority_safe_examples_and_feature_boundaries()
 #[test]
 fn only_the_original_agent_listing_has_the_native_parallel_attribute() {
     for name in Tool::VALUES {
-        assert_eq!(native_parallel_read(name), *name == "hive_agents");
+        assert_eq!(
+            native_parallel_read(AgentCatalog::V1, name),
+            *name == "hive_agents"
+        );
     }
     for name in [
         "comb_get",
@@ -55,7 +58,7 @@ fn only_the_original_agent_listing_has_the_native_parallel_attribute() {
         "HIVE_AGENTS",
         "hive_agents ",
     ] {
-        assert!(!native_parallel_read(name));
+        assert!(!native_parallel_read(AgentCatalog::V1, name));
     }
 }
 

@@ -182,6 +182,7 @@ impl RequestInput {
         for (id, saved) in self.resumes {
             let agent = saved.as_ref().map(Identity::from).map_err(Clone::clone);
             let checked = saved.and_then(|agent| {
+                agent.profile.require_auth_method()?;
                 crate::runtime::features::require(&agent)?;
                 let binding =
                     self.fs
@@ -322,6 +323,25 @@ impl RequestInput {
             })?;
         let cwd = super::context::directory(cwd, !args.cwd.is_missing())?;
         self.fs.launcher.check_workspace(&cwd)?;
+        if resolved.provider == crate::config::Provider::Antigravity {
+            if source.is_some() || !resolved.mcp_servers.is_empty() {
+                return Err(crate::config::Provider::acp_unverified());
+            }
+            let profile = self.fs.config.profile(&resolved.auth)?;
+            let binding = self
+                .fs
+                .state
+                .lookup(&resolved.auth, profile)?
+                .ok_or_else(crate::config::Provider::acp_unverified)?;
+            super::super::antigravity_canary::require(
+                &self.fs.state,
+                binding.id,
+                &self.fs.binary(resolved.provider, false)?,
+                &resolved.model,
+                &resolved.effort,
+                resolved.sandbox,
+            )?;
+        }
         let instructions = super::context::instructions(&self.fs, args, resolved, source)?;
         args.body.required(Op::Spawn, "/body")?;
         Ok(SpawnContext { cwd, instructions })

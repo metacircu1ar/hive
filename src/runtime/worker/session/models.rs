@@ -166,7 +166,8 @@ pub(super) fn claim(
         core.store().save(agent)?;
         return Ok(TurnAdmission::Relaunch);
     }
-    core.store().plan_message_images(&mut message)?;
+    core.store()
+        .plan_message_images(&mut message, agent.profile.provider)?;
     agent.native_input_attempted = true;
     agent.last_attempted_turn = Some(AttemptedTurn {
         message: message.id.clone(),
@@ -225,6 +226,8 @@ fn requires_relaunch(
     )?;
     Ok(
         (selection.revision == agent.options_revision && agent.model_key != agent.execution_key)
+            || (agent.profile.provider == crate::config::Provider::Antigravity
+                && (loaded.model != selection.model || loaded.effort != selection.effort))
             || session_changed
             || process_changed,
     )

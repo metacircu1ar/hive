@@ -3,6 +3,7 @@ use super::{
     AgentsArgs, AskArgs, BatchArgs, BatchItem, BatchKind, MessagesArgs, ReadArgs, SendArgs,
     SetAuthArgs, SetNameArgs, SetOptionsArgs, SpawnArgs, TargetArgs,
 };
+use crate::compatibility::AgentCatalog;
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -22,6 +23,8 @@ mod validation;
 mod validation_tests;
 pub(crate) use catalog::error;
 use validation::ArgumentSchema;
+pub(crate) use validation::validate_catalog_tool;
+#[cfg(test)]
 pub(crate) use validation::validate_tool;
 
 #[derive(JsonSchema)]
@@ -196,13 +199,75 @@ impl ToolDefinition {
 }
 
 static TOOLS: LazyLock<ToolCatalog> = LazyLock::new(build_tools);
+static RELEASED_V1: LazyLock<ToolCatalog> = LazyLock::new(released_v1);
 
-pub(crate) fn native_parallel_read(name: &str) -> bool {
-    Tool::parse(name).is_some_and(|tool| TOOLS.native_parallel_reads.contains(&tool))
+fn catalog_for(version: AgentCatalog) -> &'static ToolCatalog {
+    match version {
+        AgentCatalog::V1 => &RELEASED_V1,
+        AgentCatalog::V2 => &TOOLS,
+    }
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "The shipped version 1 catalog is pinned and contract-tested."
+)]
+fn released_v1() -> ToolCatalog {
+    #[cfg(feature = "comb")]
+    let bytes = include_str!("tool_schemas.json");
+    #[cfg(not(feature = "comb"))]
+    let bytes = include_str!("tool_schemas_core.json");
+    let raw: Value = serde_json::from_str(bytes).expect("released tool catalog JSON");
+    let arguments = raw
+        .as_array()
+        .expect("released catalog array")
+        .iter()
+        .map(|tool| {
+            let name = tool["name"]
+                .as_str()
+                .and_then(Tool::parse)
+                .expect("released tool name");
+            let schema =
+                ArgumentSchema::deserialize(&tool["inputSchema"]).expect("released input schema");
+            (name, schema)
+        })
+        .collect();
+    ToolCatalog {
+        raw,
+        arguments,
+        native_parallel_reads: [Tool::Agents].into(),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn released_hosted_tool_catalogs_preserve_shipped_bytes() {
+    use sha2::{Digest, Sha256};
+    for (bytes, digest) in [
+        (
+            include_bytes!("tool_schemas.json").as_slice(),
+            "15843b8ac81cafd9b9ec1fa7498e3c68ce4e4f5ee1200f52a3a77bd004c5b759",
+        ),
+        (
+            include_bytes!("tool_schemas_core.json").as_slice(),
+            "d310625c6d73e14ca5c85c8bca3a30e532e7e14bb0cf126f45726a1518bca9c1",
+        ),
+    ] {
+        assert_eq!(format!("{:x}", Sha256::digest(bytes)), digest);
+    }
+}
+
+pub(crate) fn native_parallel_read(catalog: AgentCatalog, name: &str) -> bool {
+    Tool::parse(name).is_some_and(|tool| catalog_for(catalog).native_parallel_reads.contains(&tool))
+}
+
+#[cfg(test)]
 pub(crate) fn tools() -> &'static Value {
     &TOOLS.raw
+}
+
+pub(crate) fn catalog_tools(version: AgentCatalog) -> &'static Value {
+    &catalog_for(version).raw
 }
 
 #[cfg(feature = "comb")]

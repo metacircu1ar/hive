@@ -28,6 +28,7 @@ fn grouped(slots: usize) -> (Harness, PathBuf) {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.lookup("second", &profile).unwrap().unwrap();
     (f, binding.directory.join("provider"))
@@ -312,6 +313,7 @@ fn auth_fallback_claude_limit_handoff_survives_restart() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let first = state.register("claude", &profile).unwrap();
     let second = state.register("claude-second", &profile).unwrap();
@@ -577,6 +579,7 @@ fn auth_fallback_startup_finds_offline_repair_of_spending_held_generation() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let repair = state.begin_repair("main", &profile).unwrap();
     assert!(state.finish_repair(&repair, true, None).unwrap());

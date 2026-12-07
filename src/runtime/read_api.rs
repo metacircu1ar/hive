@@ -81,7 +81,11 @@ pub(super) fn dispatch(
         }),
         Request::OptionsCatalog(args) => crate::options::listing(
             args.provider
-                .optional(Op::OptionsCatalog, "/provider", "codex or claude")?
+                .optional(
+                    Op::OptionsCatalog,
+                    "/provider",
+                    "codex, claude or antigravity",
+                )?
                 .copied(),
             args.model
                 .optional(Op::OptionsCatalog, "/model", "a model token")?
@@ -329,7 +333,7 @@ pub(super) fn ping(
         profile_leases,
         writer_observation,
         capabilities: api::Capabilities {
-            providers: [
+            providers: vec![
                 api::ProviderCapabilities {
                     provider: "codex",
                     subscription: true,
@@ -344,6 +348,14 @@ pub(super) fn ping(
                     next_turn: true,
                     redirect: true,
                     steering_policy: api::SteeringPolicy::VerifiedCanary,
+                    read_only_shell: false,
+                },
+                api::ProviderCapabilities {
+                    provider: "antigravity",
+                    subscription: false,
+                    next_turn: false,
+                    redirect: false,
+                    steering_policy: api::SteeringPolicy::Unavailable,
                     read_only_shell: false,
                 },
             ],
@@ -369,6 +381,12 @@ pub(crate) struct ApprovalStatus {
     listing: api::ListingFields,
     #[serde(flatten)]
     agent: super::domain::PublicAgent,
+}
+
+impl ApprovalStatus {
+    pub(crate) fn require_v1(&self, view: super::legacy::View) -> Result<()> {
+        view.agent(&self.agent.profile, &self.agent.id, self.agent.tool_catalog)
+    }
 }
 
 fn verification_targets(

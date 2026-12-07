@@ -7,7 +7,7 @@ fn before(scoped: bool, all: bool) -> String {
     let state = if all { "" } else { "a.state='pending' AND " };
     format!(
         "\nSELECT a.id, a.agent, g.role, a.title, a.destructive, a.state, a.action, \
-            a.created_at, a.closed_at,\n    g.name\nFROM approvals a\nJOIN(\n    \
+            a.created_at, a.closed_at,\n    g.name, a.native_delivery\nFROM approvals a\nJOIN(\n    \
             SELECT id, json_extract(data, '$.role') AS role, json_extract(data, \
             '$.name') AS name\n    FROM agents) g\nON g.id = a.agent\nWHERE {scope} \
             {state} (a.created_at, a.id) > (?2, ?3)\nORDER BY a.created_at, \

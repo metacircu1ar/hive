@@ -109,7 +109,8 @@ class ProductBoundaryTests(unittest.TestCase):
             "src/notes.md",
             "../outside.rs",
             "compat/0.1.0/unreviewed.py",
-            "compat/0.2.0/provider",
+            "compat/0.2.0/unreviewed.py",
+            "compat/0.3.0/provider",
             *(
                 f"scripts/release/{prefix}{gate}.py"
                 for prefix in ("", "test_")
@@ -134,6 +135,8 @@ class ProductBoundaryTests(unittest.TestCase):
             "binaries/SHA256SUMS",
             "compat/0.1.0/corpus.json",
             "compat/0.1.0/provider",
+            "compat/0.2.0/corpus.json",
+            "compat/0.2.0/provider",
             "logo.png",
             "comb/logo.png",
             "icons/generated/hive-64.data-uri",

@@ -8,6 +8,7 @@ pub(crate) enum Backend {
     #[default]
     Codex,
     Claude(Arc<SessionConfig>),
+    Antigravity(Arc<super::antigravity::Config>),
 }
 impl Backend {
     pub(crate) fn multiplexed(&self) -> bool {

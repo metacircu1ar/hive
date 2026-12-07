@@ -1,6 +1,6 @@
 use super::*;
 use std::{error::Error as _, io, os::unix::net::UnixListener};
-use tokio::io::AsyncBufReadExt;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 
 #[test]
 fn daemon_start_absence_is_only_local_not_found_or_refused() {

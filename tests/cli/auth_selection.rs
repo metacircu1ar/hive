@@ -85,6 +85,30 @@ fn explicit_auth_options_reject_inapplicable_profiles_before_native_setup() {
 }
 
 #[test]
+fn antigravity_repair_refuses_before_creating_a_state_directory() {
+    let fixture = Fixture::new();
+    std::fs::write(
+        &fixture.config,
+        "auth_profiles:\n  gemini: {provider: antigravity, method: subscription}\n",
+    )
+    .unwrap();
+    let replacement = fixture.tmp.path().join("replacement");
+    let mut command = ordering::configured(&fixture, "auth");
+    command.args(["auth", "repair", "gemini", "--reauthenticate"]);
+    ordering::error(command.output().unwrap(), "unsupported_provider");
+    ordering::error(
+        command
+            .arg("--new-state-dir")
+            .arg(&replacement)
+            .output()
+            .unwrap(),
+        "unsupported_provider",
+    );
+    assert!(!fixture.state.root.exists());
+    assert!(!replacement.exists());
+}
+
+#[test]
 fn in_place_repair_preserves_format_guard_before_invalid_selection() {
     let fixture = Fixture::new();
     fixture.register(Provider::Codex);

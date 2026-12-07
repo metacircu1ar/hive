@@ -12,6 +12,7 @@ fn selected_keys(fixture: &RuntimeFixture) -> Vec<crate::credentials::Credential
                 method: crate::config::Method::ApiKey,
                 api_key_env: None,
                 api_key_file: Some(path.clone()),
+                adc: None,
             },
         )
         .unwrap();

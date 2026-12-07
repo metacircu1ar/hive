@@ -1,4 +1,5 @@
 //! Provider release admission is separate from native feature evidence.
+pub(crate) mod antigravity;
 mod codex;
 mod probe;
 mod version;
@@ -31,6 +32,12 @@ pub(crate) const REGISTRIES: &[Registry] = &[
         last_tested: "2.1.285",
         corpus_versions: &["2.1.285"],
     },
+    Registry {
+        provider: Provider::Antigravity,
+        minimum: "0.0.0",
+        last_tested: "1.5.25",
+        corpus_versions: &[],
+    },
 ];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -50,6 +57,7 @@ pub(crate) const fn registry(provider: Provider) -> Registry {
     match provider {
         Provider::Codex => REGISTRIES[0],
         Provider::Claude => REGISTRIES[1],
+        Provider::Antigravity => REGISTRIES[2],
     }
 }
 pub(crate) fn classify(provider: Provider, version: &str) -> Result<Observation> {

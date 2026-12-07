@@ -45,6 +45,9 @@ pub mod state;
 /// Dispatch trusted process modes, then run the CLI or standalone daemon.
 pub fn run(daemon: bool) -> std::process::ExitCode {
     executable::capture();
+    if let Some(status) = process::acp::bridge_helper::dispatch() {
+        return status;
+    }
     if let Some(status) = launch::dispatch() {
         return status;
     }

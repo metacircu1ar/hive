@@ -49,7 +49,7 @@ pub(in crate::runtime::store::native_sessions) fn discover(
     let result = if !canonical_session(session) {
         scan.warning = Some(Warning::InvalidSessionIdentity);
         Ok(())
-    } else if locations.is_empty() {
+    } else if provider == Provider::Antigravity || locations.is_empty() {
         scan.warning = Some(Warning::IncompleteHistory);
         Ok(())
     } else {

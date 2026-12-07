@@ -38,6 +38,11 @@ impl HarnessBuilder {
                     "instructions":"role.md","lifetime":lifetime});
             }
         }
+        if provider == Provider::Antigravity {
+            config["auth_profiles"]["gemini"] =
+                json!({"provider":"antigravity","method":"subscription"});
+            config["roles"]["gemini"] = json!({"auth":"gemini","model":"gemini-4-hydrogen","effort":"low","sandbox":"read-only","instructions":"role.md"});
+        }
         Self {
             provider,
             config,
@@ -82,6 +87,7 @@ impl HarnessBuilder {
             method: Method::Subscription,
             api_key_env: None,
             api_key_file: None,
+            adc: None,
         };
         let binding = state.lookup("main", &profile).unwrap().unwrap();
         let provider_home = binding.directory.join("provider");
@@ -104,6 +110,18 @@ impl HarnessBuilder {
                 &shebang,
                 include_str!("../../fixtures/claude_provider.py"),
             );
+        }
+        if self.provider == Provider::Antigravity {
+            Self::executable(
+                &base.join("agy"),
+                &shebang,
+                include_str!("../../fixtures/antigravity_provider.py"),
+            );
+            fs::write(
+                base.join("antigravity-acp.json"),
+                include_bytes!("../../fixtures/antigravity-acp.json"),
+            )
+            .unwrap();
         }
         let fixture = Harness {
             tmp,

@@ -11,6 +11,7 @@ pub(super) fn fixture(provider: Provider, scenario: Value) -> (Harness, PathBuf)
         method: Method::ApiKey,
         api_key_env: None,
         api_key_file: Some(key),
+        adc: None,
     };
     f.edit_config(|config| {
         config["auth_profiles"]["api"] = serde_json::to_value(&profile).unwrap();

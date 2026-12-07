@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real Codex/Claude ping-pong pairs, with a fully resident memory barrier."""
+"""Real provider ping-pong pairs, with a fully resident memory barrier."""
 
 import argparse
 import hashlib
@@ -11,11 +11,11 @@ import uuid
 from pathlib import Path
 
 from e2e.scripts.harness.checks import require
-from e2e.scripts.harness.cli import call_deadline, event_pages
+from e2e.scripts.harness.cli import Cli, call_deadline, event_pages
 from release.files import atomic_write_json, atomic_write_text, create_directory
 from release.progress import cleanup_all, entry, finalizer, phase
 from e2e.scripts.live_pair_memory import FootprintSampler, distribution, summarize
-from e2e.scripts.product_constants import LIVE_CLAUDE_MODEL, LIVE_CODEX_EFFORT, LIVE_CODEX_MODEL
+from e2e.scripts.product_constants import LIVE_CLAUDE_MODEL, LIVE_CODEX_EFFORT, LIVE_CODEX_MODEL, LIVE_GEMINI_MODEL
 from e2e.paths import output_directory, product_default, require_paths
 from e2e.live.ownership import (
     Daemon,
@@ -68,9 +68,10 @@ def parse_args():
     parser.add_argument("--state-dir", type=Path, default=default_state())
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--live", action="store_true")
-    parser.add_argument("--providers", choices=("codex", "claude", "mixed"), default="codex")
+    parser.add_argument("--providers", choices=("codex", "claude", "antigravity", "mixed"), default="codex")
     parser.add_argument("--codex-model", default=LIVE_CODEX_MODEL)
     parser.add_argument("--claude-model", default=LIVE_CLAUDE_MODEL)
+    parser.add_argument("--gemini-effort", choices=("low", "medium", "high", "xhigh"), default="low")
     parser.add_argument("--pairs", type=int, default=1)
     parser.add_argument("--max-starting", type=int, default=8)
     parser.add_argument("--timeout", type=int)
@@ -94,6 +95,7 @@ def parse_args():
             for key, value in dict(
                 codex=dict(model=args.codex_model, effort=LIVE_CODEX_EFFORT),
                 claude=dict(model=args.claude_model, effort="low"),
+                antigravity=dict(model=LIVE_GEMINI_MODEL, effort=args.gemini_effort),
             ).items()
             if key in selected
         },
@@ -137,8 +139,10 @@ class Run:
         self.expected = {}
         for role, instructions in (("live-ping", PING), ("live-pong", PONG)):
             provider = self.providers[role]
-            model = args.codex_model if provider == "codex" else args.claude_model
+            model = {"codex": args.codex_model, "claude": args.claude_model, "antigravity": LIVE_GEMINI_MODEL}[provider]
             effort = LIVE_CODEX_EFFORT if provider == "codex" else "low"
+            if provider == "antigravity":
+                effort = args.gemini_effort
             path = self.output / (role + ".md")
             atomic_write_text(path, instructions)
             roles[role] = dict(
@@ -158,7 +162,7 @@ class Run:
                 roles=roles,
                 auth_profiles={
                     p + "-main": dict(provider=p, method="subscription")
-                    for p in ("codex", "claude")
+                    for p in sorted(set(self.providers.values()))
                 },
             ),
         )
@@ -211,6 +215,18 @@ class Run:
             )
         dbpath = self.state / "runtime/runtime.sqlite"
         self.daemon = self.daemon_owner.start(self.admission)
+        if "antigravity" in self.providers.values():
+            # The proof belongs to this running daemon. Its one scratch prompt is separate
+            # from the scenario's Hive agent count and from its exchange timing.
+            verify_capability = Cli(self.call.command, timeout=215)
+            with call_deadline(self.deadline):
+                proof = verify_capability("verify-antigravity", "--auth", "antigravity-main",
+                                          "--capability", "hosted-tools", "--live",
+                                          "--model", LIVE_GEMINI_MODEL, "--effort", self.args.gemini_effort)
+            self.save("antigravity-verification", proof)
+            require(proof.get("verified") is True and proof.get("cleanup_confirmed") is True
+                    and proof.get("model") == LIVE_GEMINI_MODEL and proof.get("effort") == self.args.gemini_effort
+                    and proof.get("prompt_count") == 1, "Missing live hosted-tools proof")
         self.sampler = FootprintSampler(self.daemon["pid"], self.output, max_rss_gib=32)
         self.sampler.start()
         status = self.call("daemon", "status")
@@ -317,7 +333,7 @@ class Run:
             content = result["content"]
         else:
             require(
-                item["type"] == "dynamicToolCall" and item["success"], "Codex preflight tool failed"
+                item["type"] == "dynamicToolCall" and item["success"], "Hosted preflight tool failed"
             )
             content = item["contentItems"]
         texts = (

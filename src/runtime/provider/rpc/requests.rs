@@ -164,7 +164,7 @@ impl Rpc {
     ) -> Result<Response> {
         self.call_until(request, Instant::now() + timeout)
     }
-    pub(super) fn call_until(
+    pub(in crate::runtime) fn call_until(
         &mut self,
         request: outgoing::OutgoingRequest,
         deadline: Instant,

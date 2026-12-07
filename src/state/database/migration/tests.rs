@@ -191,3 +191,5 @@ fn inspection_leaves_original_database_wal_and_shm_exactly_unchanged() {
         assert_eq!(fs::read(path).unwrap(), bytes);
     }
 }
+
+mod released;

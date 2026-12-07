@@ -190,6 +190,7 @@ fn internal_restoration_replay_uses_a_distinct_caller_namespace() {
     use crate::runtime::{core::preflight::Facts, hub::Caller};
     let tmp = crate::runtime::test_directory();
     let mut core = core(tmp.path());
+    core.store().save(&agent("agent")).unwrap();
     let request = RequestEnvelope::new(json!({"op":"login_restored", "auth":"main"}));
     let body = request.fingerprint();
     core.store()
@@ -206,11 +207,12 @@ fn internal_restoration_replay_uses_a_distinct_caller_namespace() {
             .is_none()
     );
     core.store()
-        .remember(
+        .remember_protocol(
             Caller::System.name(),
             "same-id",
             &body,
             &json!({"owner":"system"}),
+            1,
         )
         .unwrap();
     for (caller, owner) in [(Caller::Human, "human"), (Caller::System, "system")] {
@@ -230,5 +232,47 @@ fn internal_restoration_replay_uses_a_distinct_caller_namespace() {
         core.replay(&Caller::test_agent("agent"), "same-id", &request)
             .unwrap()
             .is_none()
+    );
+}
+
+#[test]
+fn released_agent_replays_nested_request_ids_in_its_original_catalog() {
+    let temp = crate::runtime::test_directory();
+    let mut core = core(temp.path());
+    let mut legacy = agent("legacy");
+    legacy.tool_catalog = crate::compatibility::AgentCatalog::V1;
+    core.store().save(&legacy).unwrap();
+    core.store().save(&agent("child")).unwrap();
+    let raw = json!({"op":"send","target":"child","body":"one time only"});
+    let accepted = call(&mut core, "legacy", "before-upgrade", raw.clone()).unwrap();
+    assert_eq!(
+        core.store()
+            .prior_protocol("legacy", "before-upgrade", &raw.to_string(), 1)
+            .unwrap(),
+        Some(accepted.clone())
+    );
+    let item =
+        json!({"op":"send","target":"child","body":"one time only","request_id":"before-upgrade"});
+    let reply = call(
+        &mut core,
+        "legacy",
+        "after-upgrade",
+        json!({"op":"batch","operations":[item]}),
+    )
+    .unwrap();
+    assert_eq!(reply["results"][0], accepted);
+    assert_eq!(
+        call(&mut core, "legacy", "before-upgrade", raw).unwrap(),
+        accepted
+    );
+    assert_eq!(
+        core.store()
+            .messages("child", None, 200)
+            .map(crate::api::value)
+            .unwrap()["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
     );
 }

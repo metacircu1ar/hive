@@ -76,8 +76,7 @@ pub fn initialize(db: &Connection) -> Result<()> {
 /// missing triggers or accept any schema other than the current definition.
 pub(crate) fn validate(db: &Connection) -> Result<()> {
     identity(db)?;
-    let reference = Connection::open_in_memory().runtime()?;
-    reference.execute_batch(&queries::SCHEMA).runtime()?;
+    let reference = reference()?;
     if objects(db)? != objects(&reference)? {
         return Err(Error::unsupported_schema(concat!(
             "Unsupported or damaged Hive database format. Use a new state ",
@@ -87,7 +86,33 @@ pub(crate) fn validate(db: &Connection) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn reference() -> Result<Connection> {
+    let db = Connection::open_in_memory().runtime()?;
+    db.execute_batch(&queries::SCHEMA).runtime()?;
+    Ok(db)
+}
+
+pub(super) fn validate_released_v1(db: &Connection) -> Result<()> {
+    identity_for(db, super::super::format::RELEASED_V1)?;
+    let expected = serde_json::from_str::<Vec<SchemaObject>>(include_str!(
+        "../../compatibility/contracts/runtime-schema.json"
+    ))
+    .map_err(|error| {
+        Error::internal_error("Invalid frozen Hive database schema.").with_source(error)
+    })?;
+    if objects(db)? != expected {
+        return Err(Error::unsupported_schema(
+            "Database schema is not the released Hive format 1.",
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn identity(db: &Connection) -> Result<()> {
+    identity_for(db, crate::compatibility::STATE.current)
+}
+
+fn identity_for(db: &Connection, expected: u32) -> Result<()> {
     let application: i64 = db
         .pragma_query_value(None, "application_id", |r| r.get(0))
         .runtime()?;
@@ -97,7 +122,7 @@ pub(crate) fn identity(db: &Connection) -> Result<()> {
     if application == APPLICATION_ID && format > i64::from(crate::compatibility::STATE.current) {
         return Err(crate::compatibility::newer());
     }
-    if application != APPLICATION_ID || format != i64::from(crate::compatibility::STATE.current) {
+    if application != APPLICATION_ID || format != i64::from(expected) {
         return Err(Error::unsupported_schema(
             "Unsupported or inconsistent Hive database identity; no data was modified.",
         ));
@@ -107,6 +132,7 @@ pub(crate) fn identity(db: &Connection) -> Result<()> {
 const APPLICATION_ID: i64 = 0x4849_5645; // ASCII HIVE, not a format version.
 crate::sqlite::record! {
     #[derive(Debug, PartialEq, Eq)]
+    #[derive(serde::Deserialize)]
     #[cfg_attr(test, derive(serde::Serialize))]
     struct SchemaObject {
         name: String = 0,
@@ -124,7 +150,7 @@ mod tests {
     fn compatibility_schema_matches_native_object_contract() {
         let db = Connection::open_in_memory().unwrap();
         initialize(&db).unwrap();
-        crate::compatibility::contract("runtime-schema.json", &objects(&db).unwrap());
+        crate::compatibility::contract("v2/runtime-schema.json", &objects(&db).unwrap());
     }
     #[test]
     fn database_identity_requires_current_application_and_format() {
@@ -137,12 +163,13 @@ mod tests {
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
         crate::compatibility::contract(
-            "database-marker.json",
+            "v2/database-marker.json",
             &serde_json::json!({"application_id": application, "user_version": format}),
         );
         for (application, format, code) in [
             (0x4c49_4e58, 1, "unsupported_schema"),
-            (APPLICATION_ID, 2, "newer_format"),
+            (APPLICATION_ID, 3, "newer_format"),
+            (APPLICATION_ID, 1, "unsupported_schema"),
             (APPLICATION_ID, 0, "unsupported_schema"),
             (0, 1, "unsupported_schema"),
         ] {

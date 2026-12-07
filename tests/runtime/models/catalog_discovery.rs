@@ -44,6 +44,7 @@ fn cold_model_discovery_uses_the_agents_pinned_generation_after_repair() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let repair = state.begin_repair("main", &profile).unwrap();
     state.finish_repair(&repair, true, None).unwrap();

@@ -12,6 +12,7 @@ pub(crate) fn parse_version(provider: Provider, output: &[u8]) -> Result<String>
     let version = match provider {
         Provider::Codex => text.strip_prefix("codex-cli "),
         Provider::Claude => text.strip_suffix(" (Claude Code)"),
+        Provider::Antigravity => Some(text),
     }
     .ok_or_else(process::malformed)?;
     if version.is_empty()

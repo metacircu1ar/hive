@@ -40,6 +40,7 @@ fn fixture() -> (tempfile::TempDir, Generation, Mock) {
         method: crate::config::Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.register("claude", &profile).unwrap();
     let generation = state

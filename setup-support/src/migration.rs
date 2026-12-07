@@ -149,6 +149,20 @@ impl<'a> Engine<'a> {
         Ok(Some(receipt))
     }
 
+    /// Dry-run recovery checks the complete prepared transaction and its
+    /// current authoritative pre/post-images without finishing publication.
+    pub fn inspect_pending(&self, step: &dyn Step) -> Result<()> {
+        let receipt = self
+            .pending()?
+            .ok_or_else(|| invalid("No migration is pending."))?;
+        if (receipt.from, receipt.to) != (step.from(), step.to()) {
+            return Err(invalid(
+                "The pending migration needs its registered released-format reader.",
+            ));
+        }
+        self.validate_recovery(step, &receipt)
+    }
+
     pub fn history(&self) -> Result<Vec<Receipt>> {
         (self.owner)()?;
         let base = self.admin.join("migrations");

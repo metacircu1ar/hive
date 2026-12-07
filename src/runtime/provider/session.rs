@@ -63,6 +63,9 @@ impl Session {
     pub(crate) fn codex(&self) -> bool {
         self.shard.backend.multiplexed()
     }
+    pub(crate) fn antigravity(&self) -> bool {
+        matches!(self.shard.backend, super::Backend::Antigravity(_))
+    }
     pub(crate) fn provider_id(&self) -> &str {
         &self.shard.id
     }

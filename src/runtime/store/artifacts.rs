@@ -48,6 +48,10 @@ pub(super) fn missing_file(error: &Error) -> bool {
     error.io_kind() == Some(std::io::ErrorKind::NotFound)
 }
 impl Queries {
+    pub(in crate::runtime) fn artifact_owner(&self, id: &str) -> Result<Option<String>> {
+        self.sql()
+            .query_opt(shared_queries::ARTIFACT_OWNER, [id], |row| row.get(0))
+    }
     pub fn output(&self, id: &str, offset: u64, limit: usize) -> Result<api::OutputResponse> {
         let limit = api::pagination::bytes(u64::try_from(limit).map_err(super::numeric)?)?;
         let id = uuid::Uuid::parse_str(id)

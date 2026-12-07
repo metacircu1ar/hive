@@ -44,6 +44,7 @@ fn same_boot_restart_allows_fresh_agents_but_never_replays_uncertain_input() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.lookup("main", &profile).unwrap().unwrap();
     assert_eq!(
@@ -247,6 +248,7 @@ fn daemon_shutdown_does_not_wait_for_a_delayed_native_unload() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.lookup("main", &profile).unwrap().unwrap();
     let report = serde_json::to_value(state.recovery_report(&binding).unwrap()).unwrap();
@@ -448,6 +450,7 @@ fn finished_providers_release_credentials_without_another_ping_or_acquisition() 
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.lookup("main", &profile).unwrap().unwrap();
     support::wait::wait_until(

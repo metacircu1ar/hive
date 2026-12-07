@@ -56,6 +56,7 @@ fn direct_listing_child_and_purge_paths_reject_invalid_sql_boolean_storage() {
                         keep_native_history: true,
                     },
                     &HashSet::new(),
+                    None,
                 )
                 .err()
                 .unwrap();

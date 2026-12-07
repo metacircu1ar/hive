@@ -39,6 +39,8 @@ fn missing(key: &str) -> Error {
         "default_provider" => "Missing spawn default: default_provider.",
         "providers.codex.auth" => "Missing spawn default: providers.codex.auth.",
         "providers.claude.auth" => "Missing spawn default: providers.claude.auth.",
+        "providers.antigravity.auth" => "Missing spawn default: providers.antigravity.auth.",
+        "providers.antigravity.model" => "Missing spawn default: providers.antigravity.model.",
         "providers.codex.model" => "Missing spawn default: providers.codex.model.",
         _ => "Missing spawn default: providers.claude.model.",
     })
@@ -73,6 +75,11 @@ impl Config {
             .transpose()?;
         let role_auth = role.and_then(|r| r.auth.as_deref());
         let provider = self.spawn_provider(&options, role, role_auth)?;
+        if provider == Provider::Antigravity && options.api_fallback == Some(true) {
+            return Err(Error::config_invalid(
+                "Antigravity does not support paid fallback.",
+            ));
+        }
         let defaults = self.providers.get(&provider);
         let profiles: Vec<_> = self
             .auth_profiles
@@ -117,10 +124,11 @@ impl Config {
                 .sandbox
                 .or(role.map(|r| r.sandbox))
                 .unwrap_or_default(),
-            api_fallback: options
-                .api_fallback
-                .or(role.map(|r| r.api_fallback))
-                .unwrap_or(true),
+            api_fallback: provider != Provider::Antigravity
+                && options
+                    .api_fallback
+                    .or(role.map(|r| r.api_fallback))
+                    .unwrap_or(true),
         })
     }
 

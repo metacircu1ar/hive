@@ -24,6 +24,7 @@ fn corrupt_old_metadata_does_not_block_isolated_codex_and_is_retained() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();
@@ -36,6 +37,7 @@ fn corrupt_old_metadata_does_not_block_isolated_codex_and_is_retained() {
                     method: Method::Subscription,
                     api_key_env: None,
                     api_key_file: None,
+                    adc: None,
                 }
             )
             .is_err()

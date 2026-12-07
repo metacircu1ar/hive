@@ -39,7 +39,7 @@ impl OperationCapture<'_> {
                 // Invalid batches fail at the dispatcher without needing external facts.
                 if let Some(items) = envelope.batch_items() {
                     for item in items {
-                        if let Ok(item) = item.operation() {
+                        if let Ok(item) = item.operation_for(envelope) {
                             // A replay or conflict is resolved lazily by dispatch. Neither
                             // needs to wait for external files again.
                             if matches!(

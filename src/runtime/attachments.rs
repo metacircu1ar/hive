@@ -66,6 +66,7 @@ pub(crate) enum ReferenceReason {
     ConversationImageBudget,
     InvalidImage,
     FrameBudget,
+    ProviderUnsupported,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -180,3 +181,38 @@ mod tests;
 
 #[cfg(test)]
 mod native_tests;
+
+/// Bind one ordinary workspace file to its opened descriptor before copying it
+/// for a native read approval. The provider only receives the private copy.
+pub(in crate::runtime) fn approval_copy(
+    private: &Path,
+    workspace: &Path,
+    path: &Path,
+    managed: &Path,
+) -> Result<std::path::PathBuf> {
+    use std::io::Read;
+    const LIMIT: u64 = 1024 * 1024;
+    let exclusions = files::Exclusions::new(private, managed)?;
+    let source = files::SourceFile::open(path, &exclusions)?;
+    if !source.path.starts_with(workspace) || source.observed.bytes > LIMIT {
+        return Err(crate::config::Provider::acp_unverified());
+    }
+    let mut bytes = Vec::new();
+    (&source.file)
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(crate::error::Error::state_io_from)?;
+    if bytes.len() as u64 != source.observed.bytes {
+        return Err(crate::config::Provider::acp_unverified());
+    }
+    source.unchanged()?;
+    let name = managed.join(format!("read-{}", uuid::Uuid::new_v4()));
+    atomic_fs::PreparedCreate::new(
+        &name,
+        hive_setup_support::names::PUBLICATION_OPTIONS
+            .with_durability(atomic_fs::Durability::AtomicVisible),
+    )
+    .and_then(|p| p.publish(&bytes))
+    .map_err(crate::error::Error::state_publication)?;
+    Ok(name)
+}

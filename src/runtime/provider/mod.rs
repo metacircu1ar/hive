@@ -5,6 +5,7 @@
 //! use the explicit items exported at each protocol or service boundary.
 
 mod acquire;
+pub(super) mod antigravity;
 pub(crate) mod catalogs;
 pub(super) mod claude;
 mod cleanup;

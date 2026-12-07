@@ -15,7 +15,8 @@
     "This agent was permanently purged."
   ],
   "approval_closed": [
-    "This approval is no longer pending."
+    "This approval is no longer pending.",
+    "This native permission has no active provider request."
   ],
   "artifact_unavailable": [
     "Artifact length or requested offset is invalid."
@@ -52,7 +53,11 @@
     "HIVE_LOG must be off, error, warn, info, debug or trace.",
     "HIVE_BARRIER_DELAY_MS must be a whole number of milliseconds from 0 to 1000.",
     "Invalid tui.toml; its settings are prefix, a string, and mouse, a boolean.",
-    "Invalid tui.toml prefix; use ctrl- with a letter, ], ^, _ or backslash, except ctrl-c, h, i, j, m and r."
+    "Invalid tui.toml prefix; use ctrl- with a letter, ], ^, _ or backslash, except ctrl-c, h, i, j, m and r.",
+    "Antigravity does not support paid fallback.",
+    "Antigravity profiles cannot participate in authentication groups.",
+    "Missing spawn default: providers.antigravity.auth.",
+    "Missing spawn default: providers.antigravity.model."
   ],
   "config_unavailable": [
     "Cannot read the configuration file.",
@@ -90,6 +95,7 @@
     "Start the Hive daemon for this state directory first."
   ],
   "database_error": [
+    "Agent record is outside released state format 1.",
     "Cannot access the runtime database.",
     "Cannot compact runtime storage.",
     "Cannot restore provider reservations.",
@@ -97,11 +103,13 @@
     "Invalid native session cleanup path.",
     "Invalid native session cleanup record.",
     "Invalid saved agent record.",
+    "Invalid saved agent tool catalog.",
     "Invalid saved event data.",
     "Invalid saved request response.",
     "Missing database directory.",
     "Native session creation has no owning execution.",
     "No transaction.",
+    "Request replay is outside released state format 1.",
     "Runtime numeric value is out of range.",
     "Saved request response is not its original canonical encoding."
   ],
@@ -112,7 +120,11 @@
     "Requested event history was compacted."
   ],
   "incompatible_protocol": [
-    "Unsupported control protocol; this build supports protocol 1."
+    "HIVE_CONTROL_PROTOCOL must select a supported Hive control protocol (1 or 2).",
+    "Native provider permissions require Hive control protocol 2.",
+    "Unsupported control protocol; this build supports protocol 1.",
+    "Antigravity requires Hive control protocol and agent catalog 2.",
+    "This agent requires Hive control protocol 2."
   ],
   "instructions_unavailable": [
     "Cannot read a configured instruction file."
@@ -125,6 +137,7 @@
     "hivectl tui needs a terminal for stdin and stdout; use hivectl live for scripts."
   ],
   "internal_error": [
+    "Invalid frozen Hive database schema.",
     "Invalid tool input metadata.",
     "Request filesystem preflight facts are missing."
   ],
@@ -168,17 +181,19 @@
     "XDG paths must be absolute."
   ],
   "invalid_request": [
-    "Control request exceeds 1 MiB.",
+    "A bounded model and effort are required.",
     "A metadata namespace permits exactly one native probe.",
     "A standalone metadata probe is required.",
     "Agent workspace includes private shell control files.",
     "Batch exceeds 512 KiB.",
     "Claude credential namespace or Keychain account is unverified; retain it for explicit filesystem inspection.",
+    "Control request exceeds 1 MiB.",
     "Expected a JSON array of operations.",
-    "Generation is pinned by saved agents; inspect their history. Native conversations cannot be rebound.",
     "Generation is pinned by pending native cleanup. Start the daemon, wait for cleanup to drain, stop it, then retry pruning.",
+    "Generation is pinned by saved agents; inspect their history. Native conversations cannot be rebound.",
     "Invalid operation or arguments.",
     "Metadata probes cannot mutate credentials.",
+    "Native permissions accept only a decision.",
     "No retired controller is recorded in this root.",
     "Only an inactive retired generation can be pruned.",
     "Runtime database is missing."
@@ -201,6 +216,7 @@
     "Agent auth profile is missing.",
     "Finish profile login first.",
     "Register this profile with auth login first.",
+    "Renew this Gemini profile with auth login PROFILE --reauthenticate.",
     "Run auth login first.",
     "Run auth login for this profile first."
   ],
@@ -239,6 +255,7 @@
     "Native Claude task tracking exceeded its bound.",
     "Provider frame exceeded the capture limit.",
     "Provider output exceeded the capture limit.",
+    "The encoded ACP request exceeds the provider frame limit.",
     "Too many pending provider events.",
     "Too many pending provider replies."
   ],
@@ -364,6 +381,7 @@
     "The login account identity could not be verified. Retry auth recover; authenticate an isolated replacement if its identity remains unavailable.",
     "The provider omitted the account identity needed to compare with saved credentials. Retry auth recover; use isolated repair if identity remains unavailable.",
     "This conversation has unresolved execution or tool cleanup. Fresh agents can use the profile; inspect or terminate this agent, or resume only when its original execution is proven safe. Native conversation rebinding is unsupported.",
+    "This Gemini credential generation is retired. Create a new agent using the current profile.",
     "This generation's native account changed. Authenticate an isolated replacement with auth repair --reauthenticate.",
     "This repair candidate retains unresolved verification evidence. Use the reported state_directory with auth repair PROFILE --reauthenticate to try a new candidate; omit --new-state-dir. The retired generation can be pruned after ownership is proven released.",
     "This retired namespace cannot yet be pruned: its retained evidence does not prove released ownership. Preserve it for inspection. Repair restores availability in a new namespace but cannot establish missing historical proof for this one.",
@@ -471,19 +489,22 @@
   "unsupported_provider": [
     "Execution requires a Codex or Claude subscription profile.",
     "Model discovery currently requires a Codex subscription profile.",
-    "This runtime increment supports Codex subscription profiles only."
+    "This runtime increment supports Codex subscription profiles only.",
+    "Native Antigravity ACP capabilities have not been verified."
   ],
   "unsupported_provider_request": [
     "Provider requested unsupported input or approval. This run uses approvalPolicy never."
   ],
   "unsupported_schema": [
+    "Database schema is not the released Hive format 1.",
+    "Hive state format 1 requires an upgrade. Stop its daemon and run hivectl state upgrade.",
+    "The state marker and database format disagree. Retain this directory unchanged.",
     "Unsupported Hive database format. Use a new state directory; development schemas are not migrated.",
     "Unsupported credential namespace layout. Use a new state directory; retained ownership evidence was not modified.",
     "Unsupported development state format. Use a new --state-dir and run auth login again; this directory was not modified.",
-    "Unsupported or damaged Hive database format. Use a new state directory; no automatic upgrade or repair is performed.",
     "Unsupported development state marker. Use a fresh --state-dir; this directory was not modified.",
-    "Unsupported or inconsistent Hive database identity; no data was modified.",
-    "The state marker and database format disagree. Retain this directory unchanged."
+    "Unsupported or damaged Hive database format. Use a new state directory; no automatic upgrade or repair is performed.",
+    "Unsupported or inconsistent Hive database identity; no data was modified."
   ],
   "unsupported_tool": [
     "Only Hive coordination tools are supported."

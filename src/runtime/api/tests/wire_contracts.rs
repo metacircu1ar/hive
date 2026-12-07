@@ -1,28 +1,101 @@
 //! Wire contracts regressions.
 use super::*;
+#[test]
+fn antigravity_legacy_hosted_reads_admit_new_codex_peers_and_refuse_gemini() {
+    use crate::runtime::{core::preflight::Facts, hub::Caller};
+    let root = crate::runtime::test_directory();
+    let mut core = core(root.path());
+    let mut old = agent("old");
+    old.tool_catalog = crate::compatibility::AgentCatalog::V1;
+    core.store().save(&old).unwrap();
+    let current = agent("current");
+    core.store().save(&current).unwrap();
+    let caller = Caller::test_agent("old");
+    for raw in [
+        json!({"op":"agents"}),
+        json!({"op":"status","target":"current"}),
+    ] {
+        let request = RequestEnvelope::new(raw);
+        assert!(
+            core.dispatch(&caller, "read", &request, &Facts::default())
+                .is_ok()
+        );
+        let control = request.with_control_protocol(Some(1));
+        assert_eq!(
+            core.dispatch(&Caller::Human, "read", &control, &Facts::default())
+                .map(crate::api::value)
+                .unwrap_err()
+                .code(),
+            "incompatible_protocol"
+        );
+    }
+    let mut gemini = agent("new");
+    gemini.profile.provider = crate::config::Provider::Antigravity;
+    core.store().save(&gemini).unwrap();
+    let request = RequestEnvelope::new(json!({"op":"agents"}));
+    assert_eq!(
+        core.dispatch(&caller, "read", &request, &Facts::default())
+            .map(crate::api::value)
+            .unwrap_err()
+            .code(),
+        "incompatible_protocol"
+    );
+}
+
+#[test]
+fn antigravity_requires_v2_for_explicit_and_resolved_selections() {
+    use crate::runtime::{core::preflight::Facts, hub::Caller};
+    let root = crate::runtime::test_directory();
+    let mut core = core(root.path());
+    *core.config_mut() = crate::config::Config::parse("auth_profiles: {gemini: {provider: antigravity, method: subscription}}\ndefault_provider: antigravity\nproviders: {antigravity: {auth: gemini, model: gemini-4-hydrogen, effort: low}}\nroles: {reviewer: {auth: gemini}}").unwrap();
+    for raw in [
+        json!({"op":"options_catalog","provider":"antigravity"}),
+        json!({"op":"spawn","role":"reviewer","body":"work"}),
+        json!({"op":"spawn","body":"work"}),
+        json!({"op":"auth_availability","auth":"gemini"}),
+        json!({"op":"roles"}),
+    ] {
+        let request = RequestEnvelope::new(raw).with_control_protocol(Some(1));
+        let answer = core
+            .dispatch(&Caller::Human, "v1", &request, &Facts::default())
+            .map(crate::api::value);
+        assert_eq!(answer.unwrap_err().code(), "incompatible_protocol");
+    }
+    for (version, count) in [(1, 2), (2, 3)] {
+        let request = RequestEnvelope::new(json!({"op":"options_catalog"}))
+            .with_control_protocol(Some(version));
+        let reply = core
+            .dispatch(&Caller::Human, "catalog", &request, &Facts::default())
+            .map(crate::api::value)
+            .unwrap();
+        assert_eq!(reply["catalogs"].as_array().unwrap().len(), count);
+    }
+    let mut legacy = agent("old");
+    legacy.tool_catalog = crate::compatibility::AgentCatalog::V1;
+    core.store().save(&legacy).unwrap();
+    let request = RequestEnvelope::new(
+        json!({"op":"batch","operations":[{"op":"spawn","body":"work","role":"reviewer","request_id":"child"}]}),
+    );
+    let result = core
+        .dispatch(
+            &Caller::test_agent("old"),
+            "v1-batch",
+            &request,
+            &Facts::default(),
+        )
+        .map(crate::api::value);
+    assert!(result.is_err());
+    assert_eq!(core.store().active_count().unwrap(), 1);
+}
 
 #[test]
 fn tool_schemas_match_current_contract() {
-    if std::env::var_os("HIVE_UPDATE_TOOL_SCHEMAS").is_some() {
-        std::fs::write(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/src/runtime/api/").to_owned()
-                + if cfg!(feature = "comb") {
-                    "tool_schemas.json"
-                } else {
-                    "tool_schemas_core.json"
-                },
-            format!("{}\n", serde_json::to_string_pretty(tools()).unwrap()),
-        )
-        .unwrap();
-        return;
-    }
-    let baseline: Value = serde_json::from_str(if cfg!(feature = "comb") {
-        include_str!("../tool_schemas.json")
+    let path = if cfg!(feature = "comb") {
+        "v2/tool_schemas.json"
     } else {
-        include_str!("../tool_schemas_core.json")
-    })
-    .unwrap();
-    assert_eq!(tools(), &baseline);
+        "v2/tool_schemas_core.json"
+    };
+    crate::compatibility::contract(path, tools());
 }
 
 #[test]

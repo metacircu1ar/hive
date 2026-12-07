@@ -48,6 +48,14 @@ impl SessionLoop<'_> {
             } else {
                 InterruptIntent::None
             };
+            if interrupt == InterruptIntent::None {
+                self.deliver_native_decision().await?;
+            } else if self.native_permission.as_ref().is_some_and(|p| !p.sent) {
+                self.native_permission = None;
+                self.execution
+                    .agent(|core, a| core.store().invalidate_native(a))
+                    .await?;
+            }
             self.interrupt_if_requested(interrupt).await?;
             if self.should_stop(stopping)? {
                 break;
@@ -288,6 +296,24 @@ impl SessionLoop<'_> {
     }
 
     pub(super) async fn handle_frame(&mut self, frame: IncomingFrame) -> Result<()> {
+        // The ACP interrupt revokes its foreground MCP request, including one
+        // already routed into the worker's inbox but not dispatched yet.
+        if self.interrupt_sent
+            && self.rpc.antigravity()
+            && frame.is_request()
+            && frame.method() == Some(&super::ServerMethod::ToolCall)
+        {
+            return self
+                .rpc
+                .send(super::outgoing::unsupported(
+                    frame.raw_id(),
+                    "The native turn was interrupted.",
+                ))
+                .await;
+        }
+        if self.permission_frame(&frame).await? {
+            return Ok(());
+        }
         #[cfg(feature = "comb")]
         if self.start_comb(&frame).await? {
             return Ok(());
@@ -311,6 +337,7 @@ impl SessionLoop<'_> {
         let was_active = self.active.is_some();
         self.handle_frame(frame).await?;
         if was_active && self.active.is_none() {
+            self.native_permission = None;
             #[cfg(feature = "comb")]
             self.abandon_comb().await?;
             for pending in &mut self.pending_steering {

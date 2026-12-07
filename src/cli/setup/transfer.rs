@@ -91,6 +91,7 @@ fn scope(cli: &Cli, config: &Path, root: &Path) -> Result<String> {
         root,
         cli.codex_bin.as_encoded_bytes(),
         cli.claude_bin.as_encoded_bytes(),
+        cli.agy_bin.as_encoded_bytes(),
         cli.probe_timeout,
         cli.login_timeout,
     ))

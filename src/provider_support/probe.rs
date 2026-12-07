@@ -34,6 +34,7 @@ impl Evidence {
                 })?
                 .require_branching(),
             Provider::Claude => Ok(()),
+            Provider::Antigravity => Err(Provider::acp_unverified()),
         }
     }
 
@@ -101,6 +102,10 @@ pub(crate) fn observe(
             binary,
             &evidence.identity,
         )?);
+        evidence.check()?;
+    }
+    if provider == Provider::Antigravity {
+        super::antigravity::probe(launcher, state, binary, &evidence.identity)?;
         evidence.check()?;
     }
     cache_evidence(cache, &evidence, provider)?;

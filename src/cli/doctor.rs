@@ -290,6 +290,7 @@ pub(super) fn command(cli: &Cli, config: &Path, root: &Path, target: &str) -> St
         ("state_dir", "--state-dir", root.as_os_str()),
         ("codex_bin", "--codex-bin", cli.codex_bin.as_os_str()),
         ("claude_bin", "--claude-bin", cli.claude_bin.as_os_str()),
+        ("agy_bin", "--agy-bin", cli.agy_bin.as_os_str()),
     ] {
         if super::parsing::globals::consumes(target, id) {
             prefix.push(' ');

@@ -20,6 +20,7 @@ impl Auth {
             self.state.check_format()?;
         }
         let profile = self.config.profile(name)?;
+        profile.provider.require_runtime()?;
         self.validate_repair(profile)?;
         let destination = self.repair_destination(name, profile, destination)?;
         let binary = self.binary(profile)?;

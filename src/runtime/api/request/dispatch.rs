@@ -15,6 +15,7 @@ pub enum Request {
     SandboxProbe,
     /// Claude native-helper prerequisites; separate from the released Codex diagnostic.
     ClaudeSandboxProbe,
+    VerifyAntigravity(crate::runtime::antigravity_canary::Args),
     #[cfg(feature = "comb")]
     Evidence(Input<crate::runtime::collectors::Evidence>),
     #[cfg(feature = "comb")]
@@ -83,7 +84,9 @@ impl Request {
             Self::KeySource(_) if !caller.is_human() => {
                 Some("API key source status is for humans only.")
             }
-            Self::SandboxProbe | Self::ClaudeSandboxProbe if !caller.is_human() => {
+            Self::SandboxProbe | Self::ClaudeSandboxProbe | Self::VerifyAntigravity(_)
+                if !caller.is_human() =>
+            {
                 Some("Native sandbox diagnostics are for external callers only.")
             }
             Self::Purge(_) if !caller.is_human() => {

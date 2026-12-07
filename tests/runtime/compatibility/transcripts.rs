@@ -8,9 +8,18 @@ use std::{
 fn synthetic_release_control_transcript_refuses_skew_before_dispatch() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../../compat/synthetic-0/transcripts.json")).unwrap();
+    let current: Value = serde_json::from_str(include_str!(
+        "../../../src/compatibility/contracts/v2/transcripts.json"
+    ))
+    .unwrap();
     let mut f = Harness::new();
     f.start();
-    for case in fixture["control"].as_array().unwrap() {
+    for case in fixture["control"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(current["control"].as_array().unwrap())
+    {
         let mut stream = UnixStream::connect(runtime::socket_path(&f.root)).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))

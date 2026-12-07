@@ -103,7 +103,7 @@ impl SessionConfig {
     #[cfg(test)]
     pub(crate) fn for_test(id: impl Into<String>, cwd: PathBuf) -> Self {
         Self {
-            tool_catalog: hive_input::compatibility::Exact,
+            tool_catalog: crate::compatibility::AgentCatalog::CURRENT,
             comb_reviewer: None,
             mcp_servers: crate::config::McpServers::default(),
             id: id.into(),

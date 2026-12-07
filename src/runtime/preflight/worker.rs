@@ -66,6 +66,7 @@ impl WorkerInput {
         WorkerProof { identity, checked }
     }
     fn check(self, leases: &Leases) -> Result<ExecutionProfile> {
+        self.agent.profile.require_auth_method()?;
         self.launcher.check_workspace(&self.agent.cwd)?;
         // Pin the command to the same target whose identity/catalog/proof we
         // validate. Retargeting an installation symlink affects the next
@@ -89,6 +90,17 @@ impl WorkerInput {
         let binding =
             self.state
                 .generation(&self.agent.auth, &profile, self.agent.auth_generation)?;
+        if profile.provider == crate::config::Provider::Antigravity {
+            let selected = self.agent.boundary_selection();
+            super::super::antigravity_canary::require(
+                &self.state,
+                binding.id,
+                &binary,
+                &selected.model,
+                &selected.effort,
+                self.agent.sandbox,
+            )?;
+        }
         if !self.agent.conversation_clean {
             self.state
                 .check_conversation(&binding, self.agent.provider_id())?;

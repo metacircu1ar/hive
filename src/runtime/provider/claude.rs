@@ -58,6 +58,7 @@ impl Account {
     pub(crate) fn matches(&self, method: crate::config::Method) -> bool {
         match method {
             crate::config::Method::Subscription => self.subscription(),
+            crate::config::Method::Adc => false,
             crate::config::Method::ApiKey => {
                 self.api_provider == wire::ApiProvider::FirstParty
                     && self.api_key_source == Some(wire::ApiKeySource::SelectedEnvironment)

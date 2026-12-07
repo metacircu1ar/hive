@@ -23,6 +23,7 @@ fn repair_report_preserves_probe_failure_and_accurate_retained_path() {
             method: Method::Subscription,
             api_key_env: None,
             api_key_file: None,
+            adc: None,
         };
         let auth = Auth {
             config: Config::parse("auth_profiles: {}").unwrap(),
@@ -31,6 +32,7 @@ fn repair_report_preserves_probe_failure_and_accurate_retained_path() {
                 launcher: crate::launch::test_cache().unwrap(),
                 codex: "unused".into(),
                 claude: "unused".into(),
+                agy: "/missing-fixture-agy".into(),
                 probe_timeout: Duration::from_secs(5),
                 login_timeout: Duration::from_secs(5),
                 browser: false,

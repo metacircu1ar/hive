@@ -33,25 +33,50 @@
       "artifacts": [
         {
           "id": "sqlite_objects",
-          "path": "src/compatibility/contracts/runtime-schema.json",
+          "path": "src/compatibility/contracts/v2/runtime-schema.json",
           "encoding": "json",
           "test": "state::database::schema::tests::compatibility_schema_matches_native_object_contract"
         },
         {
           "id": "root_marker",
-          "path": "src/compatibility/contracts/state-marker.json",
+          "path": "src/compatibility/contracts/v2/state-marker.json",
           "encoding": "json",
           "test": "state::format::tests::current_marker_is_published_only_for_new_or_empty_roots"
         },
         {
           "id": "sqlite_marker",
-          "path": "src/compatibility/contracts/database-marker.json",
+          "path": "src/compatibility/contracts/v2/database-marker.json",
           "encoding": "json",
           "test": "state::database::schema::tests::database_identity_requires_current_application_and_format"
         }
       ],
       "remaining_coverage": [
         "Exhaustive persisted JSON row variants and root recovery records."
+      ],
+      "archives": [
+        {
+          "number": 1,
+          "artifacts": [
+            {
+              "id": "sqlite_objects",
+              "path": "src/compatibility/contracts/runtime-schema.json",
+              "encoding": "json",
+              "test": "state::database::migration::tests::released::released_format_upgrade_preserves_wal_relationships_and_replay"
+            },
+            {
+              "id": "root_marker",
+              "path": "src/compatibility/contracts/state-marker.json",
+              "encoding": "json",
+              "test": "state::database::migration::tests::released::released_format_upgrade_preserves_wal_relationships_and_replay"
+            },
+            {
+              "id": "sqlite_marker",
+              "path": "src/compatibility/contracts/database-marker.json",
+              "encoding": "json",
+              "test": "state::database::migration::tests::released::released_format_upgrade_preserves_wal_relationships_and_replay"
+            }
+          ]
+        }
       ]
     },
     {
@@ -273,25 +298,50 @@
       "artifacts": [
         {
           "id": "envelope",
-          "path": "src/compatibility/contracts/control-envelope.json",
+          "path": "src/compatibility/contracts/v2/control-envelope.json",
           "encoding": "json",
           "test": "runtime::client::compatibility_control_request_contract"
         },
         {
           "id": "live",
-          "path": "src/compatibility/contracts/control-live.json",
+          "path": "src/compatibility/contracts/v2/control-live.json",
           "encoding": "json",
           "test": "runtime::client::compatibility_live_control_contract"
         },
         {
           "id": "synthetic_transcripts",
-          "path": "compat/synthetic-0/transcripts.json",
+          "path": "src/compatibility/contracts/v2/transcripts.json",
           "encoding": "json",
           "test": "runtime:compatibility::transcripts::synthetic_release_control_transcript_refuses_skew_before_dispatch"
         }
       ],
       "remaining_coverage": [
         "All successful operation and response variants, including receipt and progress metadata."
+      ],
+      "archives": [
+        {
+          "number": 1,
+          "artifacts": [
+            {
+              "id": "envelope",
+              "path": "src/compatibility/contracts/control-envelope.json",
+              "encoding": "json",
+              "test": "runtime::client::compatibility_control_request_contract"
+            },
+            {
+              "id": "live",
+              "path": "src/compatibility/contracts/control-live.json",
+              "encoding": "json",
+              "test": "runtime::client::compatibility_live_control_contract"
+            },
+            {
+              "id": "synthetic_transcripts",
+              "path": "compat/synthetic-0/transcripts.json",
+              "encoding": "json",
+              "test": "runtime:compatibility::transcripts::synthetic_release_control_transcript_refuses_skew_before_dispatch"
+            }
+          ]
+        }
       ]
     },
     {
@@ -315,13 +365,38 @@
       "artifacts": [
         {
           "id": "envelope",
-          "path": "src/compatibility/contracts/agent-catalog.json",
+          "path": "src/compatibility/contracts/v2/agent-catalog.json",
           "encoding": "json",
           "test": "runtime::tool_registry::saved_catalog_is_required_and_unsupported_catalogs_are_not_rebound"
+        },
+        {
+          "id": "tool_schemas",
+          "path": "src/compatibility/contracts/v2/tool_schemas.json",
+          "encoding": "json",
+          "test": "runtime::api::tests::wire_contracts::tool_schemas_match_current_contract"
+        },
+        {
+          "id": "tool_schemas_core",
+          "path": "src/compatibility/contracts/v2/tool_schemas_core.json",
+          "encoding": "json",
+          "test": "runtime::api::tests::wire_contracts::tool_schemas_match_current_contract"
         }
       ],
       "remaining_coverage": [
         "Full transcripts and tool catalog variants."
+      ],
+      "archives": [
+        {
+          "number": 1,
+          "artifacts": [
+            {
+              "id": "envelope",
+              "path": "src/compatibility/contracts/agent-catalog.json",
+              "encoding": "json",
+              "test": "runtime::tool_registry::saved_catalog_is_required_and_unsupported_catalogs_are_not_rebound"
+            }
+          ]
+        }
       ]
     },
     {

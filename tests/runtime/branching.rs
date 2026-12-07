@@ -60,6 +60,7 @@ fn native_history(f: &Harness, agent: &AgentView, claude: bool) -> Value {
                     method: Method::Subscription,
                     api_key_env: None,
                     api_key_file: None,
+                    adc: None,
                 },
             )
             .unwrap()

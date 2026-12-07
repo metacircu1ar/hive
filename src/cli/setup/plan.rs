@@ -44,6 +44,11 @@ impl Plan {
                     &mut values.claude_model,
                     &mut values.claude_effort,
                 ),
+                Provider::Antigravity => (
+                    &mut values.antigravity_profile,
+                    &mut values.antigravity_model,
+                    &mut values.antigravity_effort,
+                ),
             };
             *profile = Some(selected.profile.clone());
             model.clone_from(&selected.model);
@@ -128,7 +133,8 @@ fn parse_provider(text: &str, flag: &'static str) -> Result<Provider> {
     match text {
         "codex" => Ok(Provider::Codex),
         "claude" => Ok(Provider::Claude),
-        _ => Err(choice(flag, "codex or claude")),
+        "antigravity" => Ok(Provider::Antigravity),
+        _ => Err(choice(flag, "codex, claude or antigravity")),
     }
 }
 
@@ -147,7 +153,7 @@ fn providers(
         terminal
             .ask(
                 "--provider",
-                "Providers: codex, claude, or codex,claude",
+                "Providers (comma-separated): codex, claude, antigravity",
                 Some("codex"),
             )?
             .split(',')
@@ -173,6 +179,11 @@ fn provider_values(
             &options.claude_profile,
             &options.claude_model,
             &options.claude_effort,
+        ),
+        Provider::Antigravity => (
+            &options.antigravity_profile,
+            &options.antigravity_model,
+            &options.antigravity_effort,
         ),
     };
     let single = existing.as_ref().and_then(|c| {
@@ -227,6 +238,13 @@ fn login(
             _ => return Err(choice("--login", "browser, device or skip")),
         },
     };
+    if login == Login::Device && providers.contains(&Provider::Antigravity) {
+        return Err(selection(
+            hive_input::Code::ConflictingArguments,
+            "--login",
+            "browser or skip when Antigravity is selected",
+        ));
+    }
     if login == Login::Device && providers.contains(&Provider::Claude) {
         return Err(selection(
             hive_input::Code::ConflictingArguments,

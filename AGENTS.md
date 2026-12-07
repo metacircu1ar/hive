@@ -68,7 +68,8 @@ Hive 0.1.0 is the first supported release. Its contracts are declared at
 format/index/protocol/catalog version 1; their fingerprints and the frozen mock
 corpus under `compat/0.1.0/` belong to it. An earlier preliminary 0.1.0
 publication is not a supported predecessor; do not add adapters, aliases or
-migration tests for it.
+migration tests for it. Hive 0.2.0 declares state, control protocol and agent
+catalog version 2. Keep both released corpora and their exact pins.
 
 Preserve actual build provenance: a release commit may add generated binaries and
 archive pins to the source they were built from, but its remaining tree must be

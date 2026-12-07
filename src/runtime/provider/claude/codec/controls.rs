@@ -198,9 +198,9 @@ impl Codec {
                         self.config.comb_reviewer,
                     ))
                     .map_err(|cause| protocol().with_source(cause))?;
-                tools
-                    .iter_mut()
-                    .for_each(mcp::Definition::native_annotations);
+                for tool in &mut tools {
+                    tool.native_annotations(self.config.tool_catalog);
+                }
                 mcp::ResultBody::Catalog(mcp::Catalog { tools })
             }
             wire::McpMethod::ToolsCall => return self.mcp_tool_call(control, request),

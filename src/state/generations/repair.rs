@@ -12,6 +12,9 @@ use uuid::Uuid;
 
 impl State {
     pub fn begin_repair(&self, name: &str, profile: &Profile) -> Result<Repair> {
+        if profile.provider == Provider::Antigravity {
+            return Err(Provider::acp_unverified());
+        }
         let admission = self.admission()?;
         let keychain_account = (profile.provider == Provider::Claude)
             .then(claude_keychain_account)

@@ -22,7 +22,7 @@ impl Default for ModelLookup {
 impl ModelLookup {
     pub(crate) fn page(&mut self, rpc: &mut Rpc, cursor: &Value) -> Result<Response> {
         // Claude's catalogue is a local codec lookup and keeps its existing bound.
-        if rpc.claude.is_some() {
+        if rpc.claude.is_some() || rpc.antigravity.is_some() {
             return rpc.call(outgoing::model_page(MODEL_PAGE_LIMIT, cursor));
         }
         self.page_with(rpc, cursor, std::thread::sleep)

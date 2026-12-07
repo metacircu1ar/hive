@@ -108,7 +108,14 @@ fn remote_commands_contact_daemon_without_config_defaults() {
             }
             writeln!(stream, "{reply}").unwrap();
         });
-        let output = without_config(temp.path()).args(args).output().unwrap();
+        let output = without_config(temp.path())
+            .env(
+                "HIVE_CONTROL_PROTOCOL",
+                hive::compatibility::CONTROL_PROTOCOL.to_string(),
+            )
+            .args(args)
+            .output()
+            .unwrap();
         worker.join().unwrap();
         assert!(
             output.status.success(),

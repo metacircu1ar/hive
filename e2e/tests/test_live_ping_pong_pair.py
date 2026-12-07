@@ -158,7 +158,7 @@ class VerificationTests(unittest.TestCase):
         self.assertFalse(phases)
 
     def test_preflight_tool_checks_each_provider_native_result_shape(self):
-        for provider in ("codex", "claude"):
+        for provider in ("codex", "claude", "antigravity"):
             with self.subTest(provider=provider):
                 run = Run.__new__(Run)
                 run.providers = {"live-pong": provider}
@@ -166,11 +166,11 @@ class VerificationTests(unittest.TestCase):
                 run.call = None
                 run.save = lambda *args: None
                 content = [
-                    dict(type="inputText" if provider == "codex" else "text", text='{"agents":[]}')
+                    dict(type="inputText" if provider != "claude" else "text", text='{"agents":[]}')
                 ]
                 item = (
                     dict(type="dynamicToolCall", success=True, contentItems=content)
-                    if provider == "codex"
+                    if provider != "claude"
                     else dict(result=dict(content=content, is_error=False))
                 )
                 with patch(

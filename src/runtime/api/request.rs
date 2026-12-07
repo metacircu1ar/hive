@@ -61,6 +61,7 @@ pub struct AttachArgs {
 #[derive(Clone, Debug)]
 pub(crate) struct RequestEnvelope {
     pub request: Request,
+    pub control_protocol: Option<u32>,
     raw: Value,
 }
 impl RequestEnvelope {
@@ -94,7 +95,15 @@ impl RequestEnvelope {
         } else {
             Request::Invalid
         };
-        Self { request, raw }
+        Self {
+            request,
+            raw,
+            control_protocol: None,
+        }
+    }
+    pub(crate) fn with_control_protocol(mut self, protocol: Option<u32>) -> Self {
+        self.control_protocol = protocol;
+        self
     }
     pub fn fingerprint(&self) -> String {
         self.raw.to_string()
@@ -117,6 +126,12 @@ pub(crate) struct BatchOperation {
 }
 
 impl BatchItem {
+    pub(crate) fn operation_for(&self, envelope: &RequestEnvelope) -> Result<BatchOperation> {
+        let mut operation = self.operation()?;
+        operation.request.control_protocol = envelope.control_protocol;
+        Ok(operation)
+    }
+
     pub(crate) fn operation(&self) -> Result<BatchOperation> {
         let id = super::batch::header(&self.0)?;
         let mut raw = self.0.clone();
@@ -360,7 +375,7 @@ pub struct KeySourceArgs {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct OptionsCatalogArgs {
-    /// Optional provider filter; omit to list both provider catalogs.
+    /// Optional provider filter; omit to list all provider catalogs.
     #[serde(default, skip_serializing_if = "Input::is_missing")]
     pub provider: Input<crate::config::Provider>,
     /// Optional resolved model token for recorded capability filtering.

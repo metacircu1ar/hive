@@ -92,7 +92,7 @@ pub(super) fn record_text(data: &str, columns: Vec<rusqlite::types::Value>) -> R
     text.push('}');
     Ok(text)
 }
-pub(super) fn decode_agent(raw: &str) -> Result<Agent> {
+pub(crate) fn decode_agent(raw: &str) -> Result<Agent> {
     let agent: Agent = crate::decode::from_str(raw)
         .map_err(|cause| Error::database_error("Invalid saved agent record.").with_source(cause))?;
     let checked = (|| {
@@ -243,6 +243,23 @@ impl Queries {
         self.query_opt_cached(shared_queries::AGENT_INSTRUCTIONS, [id], |r| r.get(0))
             .map(std::option::Option::unwrap_or_default)
     }
+    /// Replay and hosted reads require only the immutable catalog. Avoid
+    /// decoding the whole conversation and its saved selections for each call.
+    pub(in crate::runtime) fn agent_catalog(
+        &self,
+        id: &str,
+    ) -> Result<crate::compatibility::AgentCatalog> {
+        let number: Option<u32> =
+            self.query_opt_cached(shared_queries::AGENT_CATALOG, [id], |r| r.get(0))?;
+        match number {
+            Some(value) => crate::compatibility::AgentCatalog::try_from(value)
+                .map_err(|_| Error::database_error("Invalid saved agent tool catalog.")),
+            None if self.was_purged(id)? => {
+                Err(Error::agent_purged("This agent was permanently purged."))
+            }
+            None => Err(Error::unknown_agent("No agent has this ID.")),
+        }
+    }
     pub fn agent(&self, id: &str) -> Result<Agent> {
         let row = self.query_opt_cached(shared_queries::AGENT_ROW, [id], record_row)?;
         let (data, columns) = match row {
@@ -313,6 +330,7 @@ impl Queries {
 impl Store {
     pub fn recover_agents(&self) -> Result<()> {
         self.atomic(|store| {
+            store.recover_native_approvals()?;
             store.record_recovered_executions()?;
             store.sql().execute_batch(queries::RECOVER_AGENTS)?;
             store

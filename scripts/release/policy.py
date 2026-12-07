@@ -32,6 +32,7 @@ ROOT_FILES = {
     "compat/releases.json",
     "scripts/release/compatibility.json",
     "tests/fixtures/codex-schema.json",
+    "tests/fixtures/antigravity-acp.json",
     "src/os/keychain.m",  # Native macOS identity-bound credential deletion.
     "tests/fixtures/keychain_query.m",  # Inert Security API query validation.
     ".gitignore",
@@ -47,7 +48,8 @@ ROOT_FILES = {
     "pyproject.toml",
 }
 RELEASE_CORPUS = {
-    f"compat/0.1.0/{name}"
+    f"compat/{version}/{name}"
+    for version in ("0.1.0", "0.2.0")
     for name in (
         "corpus.json",
         "provider",
@@ -95,6 +97,7 @@ PRODUCT_PYTHON = {
 MOCKS = {
     f"tests/fixtures/{name}.py"
     for name in (
+        "antigravity_provider",
         "claude_canary",
         "claude_provider",
         "claude_shell_gate",

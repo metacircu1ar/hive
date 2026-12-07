@@ -564,6 +564,7 @@ fn isolated_repair_after_cancelled_writer_requires_no_reboot_or_token_copy() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap()

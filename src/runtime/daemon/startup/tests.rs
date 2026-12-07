@@ -72,6 +72,7 @@ fn startup_sweep_requires_idle_owner_and_original_lock_evidence() {
             Binaries {
                 codex: "/missing-fixture-codex".into(),
                 claude: "/missing-fixture-claude".into(),
+                agy: "/missing-fixture-agy".into(),
             },
         );
         if kind == "idle" {

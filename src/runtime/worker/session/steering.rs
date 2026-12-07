@@ -302,6 +302,7 @@ mod tests {
                     active: None,
                     #[cfg(feature = "comb")]
                     pending_comb: Vec::new(),
+                    native_permission: None,
                     pending_steering: vec![
                         unqueued_guidance(),
                         Pending {

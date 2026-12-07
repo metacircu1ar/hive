@@ -142,7 +142,7 @@ fn typed_usage_keeps_float_and_large_counter_bytes_from_the_previous_projection(
     use crate::runtime::domain::{ModelCounters, ModelUsage, NativeSessionUsage, NativeUsage};
     let report = provider::usage::Report {
         auth: "login".into(),
-        provider: provider::usage::Provider::Claude,
+        provider: crate::config::Provider::Claude,
         generation: "generation".into(),
         observed_at: 1,
         windows: vec![provider::usage::WindowReport {

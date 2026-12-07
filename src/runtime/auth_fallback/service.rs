@@ -655,6 +655,7 @@ mod tests {
                         keep_native_history: false,
                     },
                     core.running(),
+                    None,
                 )?;
                 Ok(())
             })

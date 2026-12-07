@@ -243,6 +243,7 @@ impl Catalogs {
             credential,
             keys,
         } = input;
+        profile.require_auth_method()?;
         let binding = state.generation(&auth, &profile, generation)?;
         // Cache hits still verify current credential ownership; catalog data is not
         // permission to bypass generation or credential-namespace ownership checks.

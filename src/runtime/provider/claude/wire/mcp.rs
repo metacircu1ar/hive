@@ -72,10 +72,10 @@ struct Annotations {
     open_world_hint: bool,
 }
 impl Definition {
-    pub(crate) fn native_annotations(&mut self) {
+    pub(crate) fn native_annotations(&mut self, catalog: crate::compatibility::AgentCatalog) {
         // This operation reads Hive's local agent listing. The hint permits
         // native parallel scheduling; all ordinary permission gates still run.
-        if crate::runtime::api::native_parallel_read(&self.name) {
+        if crate::runtime::api::native_parallel_read(catalog, &self.name) {
             self.annotations = Some(Annotations {
                 read_only_hint: true,
                 destructive_hint: false,
@@ -145,7 +145,7 @@ mod tests {
         for name in ["hive_agents", "hive_status", "comb_get", "unknown"] {
             let raw = serde_json::json!({"name":name,"description":"d","inputSchema":{}});
             let mut definition = Definition::deserialize(&raw).unwrap();
-            definition.native_annotations();
+            definition.native_annotations(crate::compatibility::AgentCatalog::CURRENT);
             let encoded = crate::api::value(&definition);
             if name == "hive_agents" {
                 assert_eq!(

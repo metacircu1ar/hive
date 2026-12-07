@@ -12,11 +12,15 @@ fn native_sandbox_failures_preserve_causes_without_logging_private_text() {
         assert_eq!(report.code, "probe_io_failed");
         let report = failed(Path::new("/provider"), &io::ErrorKind::TimedOut.into());
         assert_eq!(report.code, "timed_out");
-        let binary = fixture(
-            directory.path(),
-            "echo secret-probe-canary; echo 'secret-probe-canary: Operation not permitted' >&2; exit 23",
+        let output = hive_setup_support::runner::Output {
+            code: 23,
+            stdout: "secret-probe-canary".into(),
+            stderr: "secret-probe-canary: Operation not permitted".into(),
+        };
+        assert_eq!(
+            classify(Path::new("/provider"), &output).code,
+            "sandbox_permission_denied"
         );
-        assert_eq!(execute(&binary, TIMEOUT).unwrap().code, "sandbox_permission_denied");
         let result = finish_probe(Err(io::Error::from_raw_os_error(libc::EIO)), Err(secret()));
         assert_eq!(result.unwrap_err().raw_os_error(), Some(libc::EIO));
         let report = Report::new(Outcome::Failed, None, "sandbox_permission_denied");

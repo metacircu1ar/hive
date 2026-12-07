@@ -61,6 +61,7 @@ fn purge(
                     keep_native_history: keep,
                 },
                 &HashSet::new(),
+                None,
             )
         })
         .unwrap()

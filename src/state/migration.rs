@@ -1,9 +1,9 @@
-use super::State;
+use super::{State, database::migration::upgrade::Upgrade, format};
 use crate::{
     compatibility,
     error::{Error, Result},
 };
-use hive_setup_support::migration::{Backup, Engine, Receipt};
+use hive_setup_support::migration::{Backup, Engine, Receipt, Step};
 use std::path::Path;
 
 #[derive(serde::Serialize)]
@@ -17,29 +17,71 @@ pub struct UpgradeReport {
 }
 
 impl State {
-    /// No released predecessors exist yet. Current roots receive a complete
-    /// exclusive preflight; development shapes are never assigned an adapter.
+    /// Admit only known releases and keep all native ownership locks over
+    /// validation, backup, publication and recovery.
     pub fn upgrade(&self, dry_run: bool) -> Result<UpgradeReport> {
         let owner = self.migration_ownership()?;
         let check = || owner.check().map_err(std::io::Error::other);
         let root = self.root.canonicalize().map_err(Error::state_io_from)?;
         let engine =
             Engine::new(&root, &root, Path::new("format"), &check).map_err(Error::state_io_from)?;
-        if engine.pending().map_err(Error::state_io_from)?.is_some() {
-            return Err(Error::recovery_required(
-                "A pending migration needs its registered released-format reader; retain \
-                    this directory and its backups.",
-            ));
-        }
-        crate::state::database::migration::inspect(&self.root.join("runtime/runtime.sqlite"))?;
+        let pending = engine.pending().map_err(Error::state_io_from)?;
+        let current = compatibility::STATE.current;
+        let version = owner.format();
+        let barriers = super::journal::Boundary(&root.join(hive_setup_support::migration::PENDING));
+        let steps = if version == format::RELEASED_V1 || pending.is_some() {
+            vec![(format::RELEASED_V1, current)]
+        } else {
+            Vec::new()
+        };
+        let status = if let Some(receipt) = pending {
+            if (receipt.from, receipt.to) != (format::RELEASED_V1, current) {
+                return Err(Error::recovery_required(
+                    "A pending migration needs its registered released-format reader; retain \
+                        this directory and its backups.",
+                ));
+            }
+            let step = Upgrade::inspect(&root)?;
+            if dry_run {
+                engine
+                    .inspect_pending(&step)
+                    .map_err(Error::state_io_from)?;
+                "recovery_required"
+            } else {
+                engine
+                    .recover(&step, &barriers)
+                    .map_err(Error::state_io_from)?;
+                "recovered"
+            }
+        } else if version == format::RELEASED_V1 {
+            let step = Upgrade::inspect(&root)?;
+            if dry_run {
+                step.validate_before(&root).map_err(Error::state_io_from)?;
+                "upgrade_required"
+            } else {
+                engine
+                    .apply(&step, &barriers)
+                    .map_err(Error::state_io_from)?;
+                "upgraded"
+            }
+        } else {
+            crate::state::database::migration::inspect(
+                &root.join(super::database::migration::upgrade::DATABASE),
+            )?;
+            if !dry_run {
+                hive_setup_support::migration::admit_writes(&root, &check, &barriers)
+                    .map_err(Error::state_io_from)?;
+            }
+            "current"
+        };
         let migrations = engine.history().map_err(Error::state_io_from)?;
         let backups = engine.backups().map_err(Error::state_io_from)?;
         owner.check()?;
         Ok(UpgradeReport {
-            format: compatibility::STATE.current,
+            format: if dry_run { version } else { current },
             dry_run,
-            status: "current",
-            steps: Vec::new(),
+            status,
+            steps,
             migrations,
             backups,
         })
@@ -65,6 +107,7 @@ mod tests {
                     method: Method::Subscription,
                     api_key_env: None,
                     api_key_file: None,
+                    adc: None,
                 },
             )
             .unwrap();

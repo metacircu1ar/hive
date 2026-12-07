@@ -7,6 +7,7 @@ pub(super) struct ExecutionHandle<'a> {
     pub shared: &'a Shared,
     pub id: &'a str,
     pub execution: &'a str,
+    pub catalog: crate::compatibility::AgentCatalog,
 }
 
 impl<'a> ExecutionHandle<'a> {
@@ -15,7 +16,13 @@ impl<'a> ExecutionHandle<'a> {
             shared,
             id,
             execution,
+            catalog: crate::compatibility::AgentCatalog::CURRENT,
         }
+    }
+
+    pub(super) fn with_catalog(mut self, catalog: crate::compatibility::AgentCatalog) -> Self {
+        self.catalog = catalog;
+        self
     }
 
     // Forward synchronously so the writer sees the operation's original call site.

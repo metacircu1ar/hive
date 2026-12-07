@@ -29,6 +29,7 @@ fn setup(directory: &Path) -> (Core, prepare::Prepared) {
         method: Method::ApiKey,
         api_key_env: None,
         api_key_file: Some(key),
+        adc: None,
         ..subscription.clone()
     };
     for (name, profile) in [("main", subscription), ("api", api)] {

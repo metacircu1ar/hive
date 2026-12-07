@@ -68,6 +68,8 @@ pub(super) fn start_daemon(
         .arg(binaries.codex)
         .arg("--claude-bin")
         .arg(binaries.claude)
+        .arg("--agy-bin")
+        .arg(binaries.agy)
         .args(["daemon", "run"])
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(Error::state_io_from)?)

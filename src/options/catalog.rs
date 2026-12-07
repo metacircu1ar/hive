@@ -33,6 +33,7 @@ impl Scope {
 #[serde(rename_all = "snake_case")]
 pub enum Route {
     TurnParameter,
+    AcpConfig,
     ThreadConfig,
     ProcessConfig,
     Flag,
@@ -118,7 +119,7 @@ impl<'de> Deserialize<'de> for Catalog {
         Ok(catalog)
     }
 }
-static CATALOGS: OnceLock<Result<[Catalog; 2]>> = OnceLock::new();
+static CATALOGS: OnceLock<Result<[Catalog; 3]>> = OnceLock::new();
 
 pub fn catalog(provider: Provider) -> Result<&'static Catalog> {
     let all = CATALOGS
@@ -132,6 +133,7 @@ pub fn catalog(provider: Provider) -> Result<&'static Catalog> {
             Ok([
                 parse(include_str!("catalogs/codex.json"))?,
                 parse(include_str!("catalogs/claude.json"))?,
+                parse(include_str!("catalogs/antigravity.json"))?,
             ])
         })
         .as_ref()
@@ -139,6 +141,7 @@ pub fn catalog(provider: Provider) -> Result<&'static Catalog> {
     Ok(&all[match provider {
         Provider::Codex => 0,
         Provider::Claude => 1,
+        Provider::Antigravity => 2,
     }])
 }
 impl Catalog {
@@ -334,7 +337,8 @@ pub fn listing(provider: Option<Provider>, model: Option<&str>) -> Result<Catalo
     let providers: &[Provider] = match provider {
         Some(Provider::Codex) => &[Provider::Codex],
         Some(Provider::Claude) => &[Provider::Claude],
-        None => &[Provider::Codex, Provider::Claude],
+        Some(Provider::Antigravity) => &[Provider::Antigravity],
+        None => &[Provider::Codex, Provider::Claude, Provider::Antigravity],
     };
     let catalogs = providers
         .iter()
@@ -382,4 +386,10 @@ struct CatalogDocument {
 pub struct CatalogListing {
     catalogs: Vec<CatalogDocument>,
     model: Option<String>,
+}
+impl CatalogListing {
+    pub(crate) fn released_v1(&mut self) {
+        self.catalogs
+            .retain(|catalog| catalog.provider != Provider::Antigravity);
+    }
 }

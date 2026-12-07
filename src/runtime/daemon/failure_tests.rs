@@ -42,6 +42,7 @@ fn daemon_fixture() -> Result<()> {
         super::super::Binaries {
             codex: base.join("codex").into_os_string(),
             claude: base.join("unused-claude").into_os_string(),
+            agy: "/missing-fixture-agy".into(),
         },
     )
 }

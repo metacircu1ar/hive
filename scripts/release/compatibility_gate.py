@@ -221,7 +221,8 @@ def check_released_history(row):
 
 
 def check_contract(root, contract, registries, expected, results):
-    fields(contract, ("crate", "name", "artifacts", "remaining_coverage"))
+    required = {"crate", "name", "artifacts", "remaining_coverage"}
+    fields(contract, required | ({"archives"} if "archives" in contract else set()))
     key = (contract["crate"], contract["name"])
     if key not in expected or key in results:
         raise ValueError("Duplicate or orphan contract inventory entry")
@@ -237,8 +238,22 @@ def check_contract(root, contract, registries, expected, results):
         )
         for gap in remaining:
             print("  - " + gap, file=sys.stderr)
+    by_number = {row["current"]: digest}
+    archives = contract.get("archives", [])
+    if not isinstance(archives, list):
+        raise ValueError("Expected a list of archived contract sets")
+    historical = {r["number"] for r in row["released"]} - {row["current"]}
+    for archive in archives:
+        fields(archive, ("number", "artifacts"))
+        number = archive["number"]
+        positive(number)
+        if number not in historical or number in by_number:
+            raise ValueError("Duplicate or undeclared archived contract number")
+        by_number[number] = fingerprint(root, archive["artifacts"])
     for release in row["released"]:
-        if release["number"] == row["current"] and release["fingerprint"] != digest:
+        if release["number"] not in by_number:
+            raise ValueError("Missing archived contract artifacts for a released number")
+        if release["fingerprint"] != by_number[release["number"]]:
             raise ValueError("Released contract changed: bump the number and add a migration step")
     return key, digest
 

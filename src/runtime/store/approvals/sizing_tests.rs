@@ -9,6 +9,7 @@ fn approval_summary_byte_count_matches_canonical_text_for_nulls_escapes_and_unsi
         Some("x".repeat(65_536)),
     ] {
         let row = ApprovalSummary {
+            native_delivery: None,
             id: "approval".into(),
             agent_id: "agent".into(),
             role: None,

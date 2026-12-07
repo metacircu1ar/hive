@@ -247,7 +247,7 @@ impl Canary<'_> {
         check_cancelled(self.cancellation)?;
         let session = uuid::Uuid::new_v4().to_string();
         let config = Arc::new(SessionConfig {
-            tool_catalog: hive_input::compatibility::Exact,
+            tool_catalog: crate::compatibility::AgentCatalog::CURRENT,
             comb_reviewer: None,
             mcp_servers: crate::config::McpServers::default(),
             id: session.clone(),

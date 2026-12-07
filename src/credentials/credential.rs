@@ -34,8 +34,10 @@ impl Credential {
     }
     pub(crate) fn resolve(profile: &Profile) -> Result<Self> {
         profile.validate()?;
+        profile.require_auth_method()?;
         match profile.method {
             Method::Subscription => Ok(Self::Subscription),
+            Method::Adc => Err(Provider::acp_unverified()),
             Method::ApiKey => Ok(Self::ApiKey(Arc::new(key::resolve(profile)?), None)),
         }
     }
@@ -48,6 +50,7 @@ impl Credential {
     pub(crate) fn configure(&self, provider: Provider, command: &mut Command) {
         if let Self::ApiKey(key, _) = self {
             match provider {
+                Provider::Antigravity => {}
                 Provider::Codex => {
                     // Last command-line override wins; managed requirements are
                     // independently checked before transmitting the secret.

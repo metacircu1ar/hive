@@ -60,6 +60,11 @@ impl Socket {
     }
     fn run(self, args: &[&str]) -> Output {
         let output = support::command(env!("CARGO_BIN_EXE_hivectl"))
+            // This one-request peer exercises the operation after protocol selection.
+            .env(
+                "HIVE_CONTROL_PROTOCOL",
+                hive::compatibility::CONTROL_PROTOCOL.to_string(),
+            )
             .arg("--state-dir")
             .arg(self.root.path())
             .args(args.iter().map(|arg| {

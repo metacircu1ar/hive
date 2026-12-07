@@ -52,7 +52,16 @@ class CompatibilityGate(unittest.TestCase):
             gate.check(self.root)
         self.row.update(current=2, maximum=2)
         self.save()
+        with self.assertRaisesRegex(ValueError, "Missing archived"):
+            gate.check(self.root)
+        archived = dict(self.artifact, path="original.json")
+        self.inventory["contracts"][0]["archives"] = [dict(number=1, artifacts=[archived])]
+        atomic_write_json(self.root / "original.json", {"format": 1, "body": "original"})
+        self.save()
         gate.check(self.root)
+        atomic_write_json(self.root / "original.json", {"format": 1, "body": "rewritten"})
+        with self.assertRaisesRegex(ValueError, "Released contract changed"):
+            gate.check(self.root)
 
     def test_rewriting_or_removing_released_history_is_refused(self):
         self.freeze()

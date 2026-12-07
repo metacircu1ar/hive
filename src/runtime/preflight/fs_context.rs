@@ -117,6 +117,7 @@ impl FsContext {
         purpose: MemberPurpose,
     ) -> Result<(Binding, Arc<RuntimeLease>, crate::credentials::Credential)> {
         let profile = self.config.profile(auth)?;
+        profile.require_auth_method()?;
         let binding = {
             if let Some(generation) = purpose.generation() {
                 self.state.generation(auth, profile, generation)?
@@ -132,7 +133,7 @@ impl FsContext {
         let credential = self.keys.resolve(&self.state, &binding)?;
         Ok((binding, lease, credential))
     }
-    fn binary(&self, provider: Provider, branching: bool) -> Result<PathBuf> {
+    pub(super) fn binary(&self, provider: Provider, branching: bool) -> Result<PathBuf> {
         let binary = self.binaries.resolve(provider)?;
         if branching {
             let binary = binary.canonicalize().map_err(Error::state_io_from)?;

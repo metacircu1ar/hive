@@ -77,6 +77,7 @@ pub(super) fn record_failure(
     agent.error = Some(error.code().into());
     agent.disable_steering();
     core.auth_uncertain_cutoff(&mut agent)?;
+    core.store().invalidate_native(&agent)?;
     let failed_turn = agent.turn_id.clone();
     agent.clear_turn();
     agent.control = None;
@@ -111,6 +112,7 @@ fn mark_uncreated_clean(
     let uncreated = match agent.profile.provider {
         crate::config::Provider::Codex => agent.thread_id.is_none(),
         crate::config::Provider::Claude => agent.provider_process.is_none(),
+        crate::config::Provider::Antigravity => false,
     };
     if cleaned
         && !matches!(error, Error::RecoveryRequired { .. })

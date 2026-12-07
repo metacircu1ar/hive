@@ -8,6 +8,7 @@ TERMINAL_DRAIN_DEADLINE_MS = 20_000
 LIVE_CODEX_MODEL = "gpt-6.1-terra"
 LIVE_CLAUDE_MODEL = "claude-sonnet-5-5"
 LIVE_CODEX_EFFORT = "low"
+LIVE_GEMINI_MODEL = "gemini-4-hydrogen"
 LIVE_REASONING_MODEL = "gpt-6.1-terra"
 LIVE_REASONING_EFFORT = "medium"
 # Exercise a persistent model change on the same conversation.

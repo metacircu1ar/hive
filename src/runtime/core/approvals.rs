@@ -37,6 +37,7 @@ impl Core {
             destructive,
         } = args.content()?;
         let approval = Approval {
+            native_permission: None,
             id: Uuid::new_v4().to_string(),
             agent_id: agent.id.clone(),
             execution: execution.clone(),
@@ -72,10 +73,31 @@ impl Core {
         })
     }
 
-    pub(super) fn respond(&mut self, args: &api::RespondArgs) -> Result<RespondResponse> {
+    fn check_native_permission(&self, approval: &Approval, protocol: Option<u32>) -> Result<()> {
+        if approval.native_permission.is_some() {
+            if protocol == Some(1) {
+                return Err(crate::compatibility::native_permission_requires_v2());
+            }
+            let agent = self.store.agent(&approval.agent_id)?;
+            if agent.profile.provider != crate::config::Provider::Antigravity
+                || agent.execution_id.as_deref() != Some(&approval.execution)
+            {
+                return Err(Error::approval_closed(
+                    "This native permission has no active provider request.",
+                ));
+            }
+        }
+        Ok(())
+    }
+    pub(super) fn respond(
+        &mut self,
+        args: &api::RespondArgs,
+        protocol: Option<u32>,
+    ) -> Result<RespondResponse> {
         let approval = self
             .store
             .approval(ApprovalInput::Respond.id(&args.approval_id)?)?;
+        self.check_native_permission(&approval, protocol)?;
         if approval.state != ApprovalState::Pending {
             return Err(Error::approval_closed(
                 "This approval is no longer pending.",
@@ -94,6 +116,23 @@ impl Core {
         })?;
         let content = response_content(&approval, action, &args.content)?;
         let reason = response_reason(action, &args.reason)?;
+        if approval.native_permission.is_some() {
+            if content.is_some() {
+                return Err(Error::invalid_request(
+                    "Native permissions accept only a decision.",
+                ));
+            }
+            let agent = self.store.agent(&approval.agent_id)?;
+            self.store
+                .answer_native_approval(&agent, &approval, action, reason)?;
+            return Ok(RespondResponse {
+                approval_id: approval.id,
+                state: ApprovalState::Answered,
+                action,
+                message_id: None,
+                recipient: agent.id,
+            });
+        }
         let body = answer_body(&approval, action, content, reason)?;
         let mut agent = self.store.agent(&approval.agent_id)?;
         eligible(&agent)?;
@@ -124,7 +163,7 @@ impl Core {
             approval_id: approval.id,
             state: ApprovalState::Answered,
             action,
-            message_id,
+            message_id: Some(message_id),
             recipient: agent.id,
         })
     }

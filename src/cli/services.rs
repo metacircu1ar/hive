@@ -306,10 +306,12 @@ pub(super) fn status(config: &Path, root: &Path) -> Result<service::Status> {
     if let Some(spec) = service::load(&layout, &scope).map_err(error)? {
         let path = spec.environment.get("PATH").map_or("", String::as_str);
         for args in spec.arguments.windows(2) {
-            if matches!(args[0].as_str(), "--codex-bin" | "--claude-bin")
-                && let Some(warning) =
-                    hive_setup_support::environment::interpreter_warning(Path::new(&args[1]), path)
-                        .map_err(error)?
+            if matches!(
+                args[0].as_str(),
+                "--codex-bin" | "--claude-bin" | "--agy-bin"
+            ) && let Some(warning) =
+                hive_setup_support::environment::interpreter_warning(Path::new(&args[1]), path)
+                    .map_err(error)?
             {
                 status.warnings.push(warning);
             }
@@ -389,6 +391,7 @@ fn provider_arguments(cli: &Cli, arguments: &mut Vec<String>) -> Result<()> {
     for (flag, bin) in [
         ("--codex-bin", &cli.codex_bin),
         ("--claude-bin", &cli.claude_bin),
+        ("--agy-bin", &cli.agy_bin),
     ] {
         // Resolve available providers now; absent optional providers retain their names.
         let path = match files::executable(Path::new(bin)) {

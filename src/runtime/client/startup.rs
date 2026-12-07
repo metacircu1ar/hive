@@ -1,11 +1,11 @@
 //! Startup probes distinguish proven local absence from every ambiguous failure.
-use super::{Client, envelope, request, socket_path, unavailable};
+use super::{Client, async_frame, envelope, protocol, socket_path, unavailable};
 use crate::{
     error::{Error, Result},
     runtime::api::Request,
 };
 use serde_json::Value;
-use tokio::{io::AsyncWriteExt, time::Instant};
+use tokio::time::Instant;
 
 impl Client<'_> {
     /// One deadline covers connect/write/read. Only the local connect result can
@@ -23,23 +23,23 @@ impl Client<'_> {
     }
 
     async fn startup_exchange(&self) -> Result<Option<Value>> {
-        let mut stream = match tokio::net::UnixStream::connect(socket_path(self.root)).await {
+        let stream = match tokio::net::UnixStream::connect(socket_path(self.root)).await {
             Ok(stream) => stream,
             Err(cause) if absent(&cause) => return Ok(None),
             Err(cause) => return Err(unavailable(cause)),
         };
-        let mut bytes = request("startup-ping", Request::Ping)
-            .to_string()
-            .into_bytes();
-        bytes.push(b'\n');
-        stream
-            .write_all(&bytes)
-            .await
-            .map_err(Error::state_io_from)?;
-        let line = super::super::control_frame::Frame::Response
-            .read_async(stream)
-            .await?;
-        envelope::parse(&line).map(Some)
+        let pin = protocol::pinned()?;
+        let version = pin.unwrap_or(crate::compatibility::CONTROL_PROTOCOL);
+        let line = async_frame(stream, version, "startup-ping", &Request::Ping).await?;
+        let value = envelope::parse(&line)?;
+        if pin.is_none() && protocol::legacy_refusal(&value) {
+            // A peer already answered. A second failed connection is an error.
+            let line = self
+                .async_exchange(protocol::LEGACY, "startup-ping", &Request::Ping)
+                .await?;
+            return envelope::parse(&line).map(Some);
+        }
+        Ok(Some(value))
     }
 }
 

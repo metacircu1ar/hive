@@ -243,6 +243,7 @@ fn pending_branches_protect_source_from_purge_and_batch_rollback_removes_holds()
                 keep_native_history: false,
             },
             &HashSet::new(),
+            None,
         )
         .unwrap();
     assert_eq!(
@@ -267,7 +268,8 @@ fn pending_branches_protect_source_from_purge_and_batch_rollback_removes_holds()
                     dry_run: true,
                     keep_native_history: false,
                 },
-                &HashSet::new()
+                &HashSet::new(),
+                None
             )
             .unwrap()
             .blocked_agents,

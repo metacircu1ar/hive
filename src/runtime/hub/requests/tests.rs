@@ -16,6 +16,7 @@ pub(super) async fn configured() -> RuntimeFixture {
             *core.binaries_mut() = crate::runtime::Binaries {
                 codex: binary.into(),
                 claude: "/bin/echo".into(),
+                agy: "/missing-fixture-agy".into(),
             }
             .resolved();
             let binary = core.binaries().resolve(agent.profile.provider)?;

@@ -32,6 +32,7 @@ pub(super) fn provider(value: &str) -> Result<Provider> {
     match value {
         "codex" => Ok(Provider::Codex),
         "claude" => Ok(Provider::Claude),
+        "antigravity" => Ok(Provider::Antigravity),
         _ => Err(invalid()),
     }
 }

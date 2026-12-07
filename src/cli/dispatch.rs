@@ -106,6 +106,7 @@ impl Invocation {
                 keep_per_agent,
                 dry_run,
             } => return self.compact(*before, *keep_per_agent, *dry_run),
+            Command::VerifyAntigravity(args) => Request::VerifyAntigravity(args.clone()),
             Command::VerifySteering {
                 auth,
                 model,
@@ -221,6 +222,7 @@ impl Invocation {
         runtime::Binaries {
             codex: self.cli.codex_bin.clone(),
             claude: self.cli.claude_bin.clone(),
+            agy: self.cli.agy_bin.clone(),
         }
     }
 

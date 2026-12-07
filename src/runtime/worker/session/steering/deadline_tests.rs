@@ -37,6 +37,7 @@ async fn with_session(check: impl FnOnce(&mut SessionLoop<'_>)) {
             interrupt_sent: false,
             admission: None,
             active: None,
+            native_permission: None,
             pending_steering: vec![],
             #[cfg(feature = "comb")]
             pending_comb: Vec::new(),

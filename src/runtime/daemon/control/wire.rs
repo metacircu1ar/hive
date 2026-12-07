@@ -12,6 +12,7 @@ use serde_json::Value;
 pub(super) enum Payload {
     Core(api::Response),
     Probe(Report),
+    Acp(crate::runtime::antigravity_canary::Report),
     Live(live::Page),
     Usage(api::UsageReply<Vec<provider::usage::Report>>),
     Tree(api::TreeReply<api::Response>),
@@ -46,7 +47,7 @@ macro_rules! payload_from {
     };
 }
 payload_from! {
-    Probe(Report), Live(live::Page), Error(api::ErrorResponse),
+    Probe(Report), Acp(crate::runtime::antigravity_canary::Report), Live(live::Page), Error(api::ErrorResponse),
     Usage(api::UsageReply<Vec<provider::usage::Report>>),
     Tree(api::TreeReply<api::Response>), Attach(api::AttachReply<api::Response>),
 }

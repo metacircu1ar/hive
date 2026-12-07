@@ -18,6 +18,11 @@ const ANCHORS: &[guide::Anchor] = &[
         "cli",
         "Daemon",
     ),
+    (
+        "verify-antigravity",
+        "cli",
+        "Google Antigravity capabilities",
+    ),
     ("state|state status|state upgrade", "cli", "State upgrades"),
     (
         "auth|auth list|auth status|auth login|auth groups|auth usage|models|verify-steering",

@@ -17,6 +17,7 @@ fn unchanged_key_resolution_keeps_durable_proofs_fresh_during_publication() {
                 method: crate::config::Method::ApiKey,
                 api_key_env: None,
                 api_key_file: Some(path),
+                adc: None,
             },
         )
         .unwrap();
@@ -78,6 +79,7 @@ fn published_but_unsynced_selection_revokes_proofs_until_retry_is_durable() {
                 method: crate::config::Method::ApiKey,
                 api_key_env: None,
                 api_key_file: Some(path.clone()),
+                adc: None,
             },
         )
         .unwrap();

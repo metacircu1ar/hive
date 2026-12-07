@@ -168,6 +168,7 @@ fn purge_late_thread_start_ack_keeps_native_tracking_and_live_peer_route() {
                         keep_native_history: false,
                     },
                     core.running(),
+                    None,
                 )?;
                 Ok(())
             })

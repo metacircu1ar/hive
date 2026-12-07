@@ -19,6 +19,34 @@ pub(crate) enum CredentialCompletion {
 }
 
 impl State {
+    pub(crate) fn antigravity_login_record(
+        &self,
+        binding: &Binding,
+    ) -> Result<Option<super::Generation>> {
+        if binding.profile.provider != crate::config::Provider::Antigravity {
+            return Ok(None);
+        }
+        let _metadata = self.metadata_lock()?;
+        let generation = self.read_index()?.into_generation(binding.id)?;
+        if !generation.binding.same_identity(binding) {
+            return Err(corrupt());
+        }
+        Ok(Some(generation))
+    }
+
+    pub(crate) fn antigravity_login_pending(&self, binding: &Binding) -> Result<bool> {
+        Ok(self
+            .antigravity_login_record(binding)?
+            .is_some_and(|g| g.awaiting_renewal()))
+    }
+
+    pub(crate) fn require_completed_login(&self, binding: &Binding) -> Result<()> {
+        if self.antigravity_login_pending(binding)? {
+            return Err(Error::login_required("Finish profile login first."));
+        }
+        Ok(())
+    }
+
     /// Called while holding the credential lock, then the short index transaction.
     /// A replaced lock inode cannot grant access to a previously used namespace.
     pub fn verify_credential(&self, binding: &Binding, lock: &Lock) -> Result<Option<String>> {
@@ -45,6 +73,13 @@ impl State {
         }
         let generation = self.read_index()?.into_generation(binding.id)?;
         if generation.credential_fence {
+            if binding.profile.provider == crate::config::Provider::Antigravity
+                && generation.state == GenerationState::Retired
+            {
+                return Err(Error::recovery_required(
+                    "This Gemini credential generation is retired. Create a new agent using the current profile.",
+                ));
+            }
             return Err(Error::recovery_required(concat!(
                 "This generation's native account changed. Authenticate an isolated ",
                 "replacement with auth repair --reauthenticate.",

@@ -41,7 +41,7 @@ pub(super) struct Values {
     /// Installation prefix for removal; normally inferred from the invoked command.
     #[arg(long)]
     pub prefix: Option<PathBuf>,
-    /// Select one or both providers, separated by commas.
+    /// Select providers, separated by commas.
     #[arg(long, value_delimiter = ',')]
     pub provider: Option<Vec<Provider>>,
     #[arg(long)]
@@ -56,18 +56,27 @@ pub(super) struct Values {
     #[arg(long)]
     /// Name of the Claude subscription profile to configure.
     pub claude_profile: Option<String>,
+    #[arg(long)]
+    /// Name of the Antigravity subscription profile to configure.
+    pub antigravity_profile: Option<String>,
     #[arg(long, value_parser = hive_input::clap::parsers::model)]
     /// Default Codex model token; discovered after login if omitted.
     pub codex_model: Option<String>,
     #[arg(long, value_parser = hive_input::clap::parsers::model)]
     /// Default Claude model token; discovered after login if omitted.
     pub claude_model: Option<String>,
+    #[arg(long, value_parser = hive_input::clap::parsers::model)]
+    /// Default Antigravity model token; discovered after login if omitted.
+    pub antigravity_model: Option<String>,
     #[arg(long, value_parser = hive_input::clap::parsers::effort)]
     /// Default Codex reasoning effort, validated against its model.
     pub codex_effort: Option<String>,
     #[arg(long, value_parser = hive_input::clap::parsers::effort)]
     /// Default Claude reasoning effort, validated against its model.
     pub claude_effort: Option<String>,
+    #[arg(long, value_parser = hive_input::clap::parsers::effort)]
+    /// Default Antigravity reasoning effort, validated against its model.
+    pub antigravity_effort: Option<String>,
     #[arg(long)]
     /// Knowledge root for setup, or its selected integration scope with --uninstall --purge.
     pub comb_root: Option<PathBuf>,

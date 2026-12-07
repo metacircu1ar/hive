@@ -9,6 +9,7 @@ use std::{io, ops::ControlFlow, path::Path};
 impl Auth {
     pub(crate) fn login(&self, name: &str) -> Result<LoginOutcome> {
         let profile = self.config.profile(name)?;
+        profile.require_auth_method()?;
         if self.settings.browser && profile.provider != Provider::Codex {
             return Err(Error::invalid_option(
                 "The --browser option applies only to Codex profiles.",
@@ -62,20 +63,37 @@ impl Auth {
         mut report: Report,
     ) -> Result<LoginOutcome> {
         let binary = self.report_binary(profile, &mut report)?;
-        let binding = self.state.register(name, profile)?;
-        let session = ProfileSession::begin(self, profile, &binding, &mut report)?;
-        let Some(session) = session.verify_initial_login() else {
-            return Ok(LoginOutcome {
-                report,
-                success: false,
-            });
-        };
-        let session = match session.select_login(name)? {
-            ControlFlow::Continue(session) => session,
-            ControlFlow::Break(success) => return Ok(LoginOutcome { report, success }),
-        };
-        let success = session.run(&binary)?;
-        Ok(self.finish_login_report(name, &binding, report, success))
+        let mut binding = self.state.register(name, profile)?;
+        let mut rotated = false;
+        loop {
+            let session = ProfileSession::begin(self, profile, &binding, &mut report)?;
+            let Some(session) = session.verify_initial_login() else {
+                return Ok(LoginOutcome {
+                    report,
+                    success: false,
+                });
+            };
+            let generation = self.state.antigravity_login_record(&binding)?;
+            let used = generation.as_ref().is_some_and(|g| g.ever_authenticated);
+            let allowed = matches!(
+                session.report.state,
+                Status::Authenticated | Status::Missing | Status::ReauthenticationRequired
+            );
+            if used && allowed && self.settings.reauthenticate && !rotated {
+                session.operation.finish()?;
+                binding = self.state.renew_antigravity_login(name, &binding)?;
+                rotated = true;
+                continue;
+            }
+            let request_native_login = self.settings.reauthenticate && !rotated;
+            let session =
+                match session.select_login(name, generation.as_ref(), request_native_login)? {
+                    ControlFlow::Continue(session) => session,
+                    ControlFlow::Break(success) => return Ok(LoginOutcome { report, success }),
+                };
+            let success = session.run(&binary)?;
+            return Ok(self.finish_login_report(name, &binding, report, success));
+        }
     }
     pub(super) fn finish_login_report(
         &self,
@@ -137,8 +155,14 @@ impl<'a> ProfileSession<'a> {
         }
         Some(self)
     }
-    fn select_login(self, name: &str) -> Result<ControlFlow<bool, Self>> {
-        if self.report.state == Status::Authenticated && !self.auth.settings.reauthenticate {
+    fn select_login(
+        self,
+        name: &str,
+        gemini: Option<&state::Generation>,
+        request_native_login: bool,
+    ) -> Result<ControlFlow<bool, Self>> {
+        let renewal_pending = gemini.is_some_and(state::Generation::awaiting_renewal);
+        if self.report.state == Status::Authenticated && !renewal_pending && !request_native_login {
             let active = self
                 .auth
                 .state
@@ -155,11 +179,22 @@ impl<'a> ProfileSession<'a> {
             self.operation.finish()?;
             return Ok(ControlFlow::Break(active));
         }
+        if gemini.is_some_and(|g| g.ever_authenticated)
+            && matches!(
+                self.report.state,
+                Status::Missing | Status::ReauthenticationRequired
+            )
+        {
+            self.operation.finish()?;
+            return Err(Error::login_required(
+                "Renew this Gemini profile with auth login PROFILE --reauthenticate.",
+            ));
+        }
         let can_login = matches!(
             self.report.state,
             Status::Missing | Status::ReauthenticationRequired
         ) || (self.report.state == Status::Authenticated
-            && self.auth.settings.reauthenticate);
+            && (request_native_login || renewal_pending));
         if !can_login {
             self.report.outcome = Some(if self.auth.settings.cancellation.count() > 0 {
                 AuthOutcome::Cancelled
@@ -169,7 +204,9 @@ impl<'a> ProfileSession<'a> {
             self.operation.finish()?;
             return Ok(ControlFlow::Break(false));
         }
-        if self.report.state == Status::Authenticated {
+        if self.report.state == Status::Authenticated
+            && self.profile.provider != Provider::Antigravity
+        {
             self.auth
                 .state
                 .record_account(self.binding, self.report.account_identity.clone())?;
@@ -226,6 +263,14 @@ impl<'a> ProfileSession<'a> {
             }
         };
         match self.profile.provider {
+            Provider::Antigravity => {
+                cmd.args([
+                    "acp",
+                    "--login",
+                    "--disable-telemetry",
+                    "--include-default-customizations=false",
+                ]);
+            }
             Provider::Codex => {
                 cmd.arg("login");
                 if !self.auth.settings.browser {

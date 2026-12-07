@@ -5,6 +5,7 @@ fn role(provider: Provider) -> &'static str {
     match provider {
         Provider::Codex => "implementor",
         Provider::Claude => "claude",
+        Provider::Antigravity => "antigravity",
     }
 }
 

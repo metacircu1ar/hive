@@ -13,8 +13,13 @@ pub struct MigrationOwnership {
     daemon: Option<(std::path::PathBuf, Lock)>,
     root: Exclusive,
     directory: (std::path::PathBuf, u64, u64),
+    format: u32,
 }
 impl MigrationOwnership {
+    pub(crate) fn format(&self) -> u32 {
+        self.format
+    }
+
     pub fn check(&self) -> Result<()> {
         self.root.check().map_err(Error::state_io_from)?;
         let (path, device, inode) = &self.directory;
@@ -35,9 +40,7 @@ impl State {
     /// preserves the existing native evidence. Safe for dry-run admission too.
     pub fn migration_ownership(&self) -> Result<MigrationOwnership> {
         let root = Exclusive::existing(&self.root, "hive-state").map_err(Error::state_io_from)?;
-        if !super::super::format::marker(&self.root)? {
-            return Err(corrupt());
-        }
+        let format = super::super::format::migration_marker(&self.root)?.ok_or_else(corrupt)?;
         let metadata = std::fs::symlink_metadata(&self.root).map_err(Error::state_io_from)?;
         let runtime = self.root.join("runtime");
         let daemon = if recovery::exists(&runtime)? {
@@ -49,7 +52,7 @@ impl State {
             None
         };
         let mut native = Vec::new();
-        for generation in self.migration_index()?.generations.into_values() {
+        for generation in self.migration_index(format)?.generations.into_values() {
             let binding = &generation.binding;
             if !binding.ready {
                 return Err(recovery_required());
@@ -63,6 +66,10 @@ impl State {
             let dir = self.binding_location(binding)?;
             recovery::layout::audit_profile(&dir)?;
             let lock = Lock::acquire_existing(&dir.join("auth.lock"))?;
+            let saved: crate::state::Binding = crate::state::read_json(&dir.join("identity.json"))?;
+            if !binding.same_identity(&saved) {
+                return Err(corrupt());
+            }
             let identity = LockIdentity::from_fd(lock.fd())?;
             if !generation
                 .credential_lock
@@ -82,6 +89,7 @@ impl State {
             daemon,
             root,
             directory: (self.root.clone(), metadata.dev(), metadata.ino()),
+            format,
         };
         owner.check()?;
         Ok(owner)

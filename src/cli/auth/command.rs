@@ -29,7 +29,7 @@ pub(in crate::cli) enum AuthCommand {
         browser: bool,
         #[arg(
             long,
-            help = "Request a new native login for an existing subscription of the same method"
+            help = "Request a new native login. For Gemini this permanently retires the previous credential generation and its ability to resume agents"
         )]
         reauthenticate: bool,
     },

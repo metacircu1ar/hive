@@ -255,6 +255,7 @@ fn catalog_defaults_reach_the_first_mock_agent_turn() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();

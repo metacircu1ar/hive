@@ -262,6 +262,9 @@ pub(super) fn begin(
     );
     let pending = if reader {
         state.verify_credential(binding, &lock)?;
+        if kind == super::OperationKind::AntigravityCanary {
+            state.require_completed_login(binding)?;
+        }
         None
     } else {
         if pruning {

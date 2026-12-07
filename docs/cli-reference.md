@@ -46,7 +46,7 @@ provider. Omitted defaults do not cause conflicts.
 | --- | --- |
 | `--config` | `setup`, `service` and `daemon` subcommands, `config check`, `doctor`, `models`, `verify-steering`, `auth list/status/login/recover/repair`, `tui` |
 | `--state-dir` | All commands except `version` and `config check` |
-| `--codex-bin`, `--claude-bin` | `setup`, `doctor`, `models`, `auth status/login/recover/repair`, `daemon run/start/restart`, `service install`; `verify-steering` also accepts `--claude-bin` |
+| `--codex-bin`, `--claude-bin`, `--agy-bin` | `setup`, `doctor`, `models`, `auth status/login/recover/repair`, `daemon run/start/restart`, `service install`; `verify-steering` also accepts `--claude-bin` |
 | `--probe-timeout` | `setup`, `doctor`, `auth status/login/recover/repair` |
 | `--login-timeout` | `setup`, `auth login/repair` |
 
@@ -71,6 +71,7 @@ still depends on the selected profile or setup choices.
 | `--state-dir PATH` | Absolute, private, local state root selecting the controller and its daemon. Default: `$XDG_STATE_HOME/hive`, otherwise `~/.local/state/hive`. |
 | `--codex-bin NAME_OR_PATH` | Codex executable; default `codex`. A command name or absolute path is accepted; relative executable paths are rejected. |
 | `--claude-bin NAME_OR_PATH` | Claude executable; default `claude`. Same path rules. |
+| `--agy-bin NAME_OR_PATH` | Antigravity executable, default `agy`. Use an absolute path for a service-specific installation. |
 | `--probe-timeout SECONDS` | Auth helper timeout, default 15; range 1–300. Does not change runtime turn deadlines. |
 | `--login-timeout SECONDS` | Interactive login timeout, default 600; range 1–3600. |
 | `-h`, `--help` | Help for the selected command. |
@@ -247,6 +248,7 @@ Replace sample IDs, profiles and file paths with your own values. `evidence` and
 | `hivectl compact` | `hivectl compact --before 1700000000 --keep-per-agent 100` |
 | `hivectl output` | `hivectl output 00000000-0000-4000-8000-000000000001 --offset 0 --limit 65536` |
 | `hivectl models` | `hivectl models --auth codex-main` |
+| `hivectl verify-antigravity` | `hivectl verify-antigravity --auth gemini-main --capability transport`<br>`hivectl verify-antigravity --auth gemini-main --capability hosted-tools --live --model gemini-4-hydrogen --effort low` |
 | `hivectl verify-steering` | `hivectl verify-steering --auth claude-main --model sonnet --effort low` |
 | `hivectl daemon` | `hivectl daemon status` |
 | `hivectl daemon run` | `hivectl --config examples/auth.yaml daemon run` |
@@ -357,7 +359,7 @@ A human spawn uses `independent`; `with_parent` requires an agent parent.
 
 | YAML field | Purpose |
 | --- | --- |
-| `auth_profiles` | Named profiles: `provider: codex\|claude`, `method: subscription\|api_key`. API profiles require exactly one of `api_key_env` or `api_key_file`; subscription profiles must set neither. |
+| `auth_profiles` | Named profiles for `codex`, `claude` or `antigravity`. Codex/Claude accept `subscription` or `api_key`. Antigravity runtime accepts `subscription`. API profiles require exactly one of `api_key_env` or `api_key_file`; subscription profiles must set neither. |
 | `auth_groups` | Named [login groups](#login-groups) of one provider: `mode: ordered\|balanced`, subscription `members` (optional `weight` 1–1000 in balanced groups) and an optional ordered API-key `paid_tail`. |
 | `default_provider` | Selects a provider when the request/role does not. |
 | `providers` | Per-provider `auth`, `model`, and `effort` defaults. |
@@ -491,7 +493,7 @@ Comb's bundled llama-server are selected through Comb itself, with
 services, Comb reachability/backfill and bundled/installed skill copies. It
 prints a JSON report with repair commands and a stderr summary; error checks
 produce an unsuccessful exit. `hivectl version` prints one text line with the package
-version and build variant, for example `Hive 0.1.0 (comb)`. `hivectl version --json`
+version and build variant, for example `Hive 0.2.0 (comb)`. `hivectl version --json`
 reports `product`, `product_version`, `commit` and `compiled_features` as JSON.
 `commit` is the checkout HEAD captured during compilation, or `null` for an archive
 without Git; it does not certify an unmodified checkout. Both forms
@@ -577,7 +579,7 @@ Repeating `daemon start` compares the canonical configuration path and exact fil
 bytes, plus the selected provider launch paths and the selected Hive executable
 SHA-256. A different executable returns `daemon_binary_mismatch` with instructions
 to run `daemon restart`. It never reloads or restarts a
-running daemon. A mismatch names `--config`, `--codex-bin` or `--claude-bin`;
+running daemon. A mismatch names `--config`, `--codex-bin`, `--claude-bin` or `--agy-bin`;
 inspect `daemon status`, stop the daemon, wait for shutdown, then start with the
 new inputs, or use explicit `daemon restart`. Restart interrupts ongoing work
 through orderly shutdown and waits for the original ownership checks. If cleanup
@@ -588,8 +590,8 @@ another process. A failed readiness check after launch can leave the daemon
 running: inspect its status and logs, then stop it before retrying.
 
 For an installed user service, `daemon start` compares the loaded configuration
-and retains the service's provider paths and environment. Explicit `--codex-bin`
-or `--claude-bin` options are rejected even when equal to their defaults. To
+and retains the service's provider paths and environment. Explicit `--codex-bin`,
+`--claude-bin` or `--agy-bin` options are rejected even when equal to their defaults. To
 change them, stop the service and update its registration with `service install`.
 `daemon restart` uses that installed registration and its environment; it does
 not replace them with terminal provider options. Managed status includes the
@@ -681,7 +683,8 @@ daemon, login/probe commands and native provider processes for that state to hav
 stopped. They never stop processes, initialize a missing root or accept `--config`.
 `state status` performs the same inspection as `state upgrade --dry-run`.
 
-There are no released predecessor formats yet: a valid current root reports
+A released Hive 0.1.0 root reports a planned step from format 1 to format 2.
+Apply it with `hivectl state upgrade`. A current root reports
 `status: "current"` and no steps. Incompatible development state is refused.
 Backups are never removed automatically. If recovery reports a conflicting edit,
 preserve the root, pending intent and backups; it will not overwrite that edit.
@@ -696,6 +699,56 @@ An unknown configured profile is an input error (exit 2), identifying `NAME` for
 `auth status/login/recover/repair` or `--auth` for model discovery and steering
 verification. State-only commands such as `generations` and `prune` do not require
 that profile to remain in the configuration.
+
+### Google Antigravity capabilities
+
+`hivectl verify-antigravity --auth PROFILE --capability CAPABILITY` checks the
+running daemon’s selected `agy`. Use the same global `--state-dir` as the daemon
+if you selected a nondefault root. Choose from the following checks.
+
+| Capability | What Hive verifies |
+| --- | --- |
+| `transport` | Negotiates ACP protocol 1 in a private probe home. Returns the native capability advertisement and a prompt count of zero. |
+| `hosted-tools` | With `--live --model MODEL --effort E`, spends one prompt in a scratch workspace. Requires the requested options, role output, refusal of a forbidden tool and a successful call to a Hive tool. Required for every hosted Gemini spawn. |
+| `workspace-read` | After `hosted-tools`, the same live flags spend one additional prompt to verify the human-approved read path. The native tool receives a bounded snapshot. The human decision is tied to its original turn. |
+| `steering`, `fork`, `credential-isolation` | Currently return `unsupported_provider`. An advertised ACP method alone cannot enable these features. |
+
+Only the verified model/effort, executable, login generation and running daemon
+can use a live result. Repeat the applicable checks after a daemon restart,
+executable replacement or selection change. A failed recheck revokes its own
+result. If the check refuses the account, inspect `auth status PROFILE` and
+`models --auth PROFILE`. If the native executable is missing or has changed,
+select the intended binary at daemon startup and recheck. Use `auth recover`
+when status reports unfinished provider cleanup.
+
+Hive gives Antigravity a private working directory when it opens or resumes a
+conversation. Project-local Antigravity hooks therefore stay outside the native
+session. When the separate read check passes, Hive resolves approved file reads
+against the agent’s actual workspace.
+
+A state directory admits one Antigravity subscription profile across configurations
+and retired generations. Plain `auth login PROFILE` reuses a working subscription.
+To renew it, stop agents using it and run `auth login PROFILE --reauthenticate`.
+Hive permanently retires the previous credential generation before opening sign-in.
+The provider reports a tier shared by many Google accounts, so credentials from a
+new sign-in cannot establish who owns an older conversation. The old agents and
+their history remain readable. Only new agents can use the renewed credentials,
+after the subscription is verified and the daemon verifies hosted tools again.
+If interrupted, finish the pending login with `auth login PROFILE`. An active
+credential user or unresolved process prevents rotation. Gemini credential repair
+and registering a second profile name remain unavailable.
+
+Choose the read-only sandbox explicitly at spawn or set `sandbox: read-only` on the role.
+Supported operations include Hive messaging and delegation, interrupt, redirect
+and resuming the original native session when the provider supports it. A failed
+resume leaves the original conversation identity intact. Native workspace reads
+also require the separate read check and a human decision for each request.
+Hive refuses shell execution, native subagents, workspace-write/full-access,
+custom MCP servers, native image input, paid fallback and login groups for this
+provider. File attachments use references. API-key and Application Default
+Credentials (ADC) profiles cannot run Gemini agents.
+
+Google documents ACP and the terms for using the provider. [Google ACP documentation](https://antigravity.google/docs/cli/acp/) · [Google Antigravity terms](https://antigravity.google/terms).
 
 ### List, inspect, and log in
 
@@ -731,7 +784,10 @@ hivectl auth usage codex-main
   challenge yourself. Codex defaults to device login; `--browser` selects browser
   login. Claude uses its native subscription login. A compatible existing login
   returns `already_authenticated`.
-- `--reauthenticate` explicitly requests another native login for the same method.
+- For Codex and Claude, `--reauthenticate` explicitly requests another native
+  login for the same method. For Gemini, it starts a new credential generation
+  in the same profile and permanently ends the previous generation’s ability
+  to run agents.
   Conflicting or unavailable pre-login status still blocks it; use recovery or
   isolated repair when appropriate.
 - `groups` needs a running daemon and reports its configured fallback groups.
@@ -905,7 +961,9 @@ signals a saved PID merely because that number exists. A confirmed different
 account requires isolated repair; transient account-probe failures remain retryable.
 
 `repair` authenticates a fresh immutable generation and selects it for new agents.
-It requires a subscription profile. In-place repair checks existing state format
+It requires a Codex or Claude subscription profile. For Gemini, use the
+[Antigravity sign-in procedure](setup.md#google-antigravity) to renew the same
+profile with `auth login PROFILE --reauthenticate`. In-place repair checks existing state format
 before rejecting an inapplicable profile method or browser option.
 It does not copy tokens, log out the old account, or change existing agents' pins.
 `--new-state-dir` additionally creates a new controller without adopting damaged
@@ -977,7 +1035,7 @@ and names an entry in the daemon's `roles` configuration.
 | `--body TEXT`, `--body-file FILE` | Initial task, supplied inline or as a UTF-8 file. Supply exactly one. |
 | `--attach PATH` | Attach a file; repeat up to ten times. Relative paths use the invoking directory. See [files and images](#files-and-images). |
 | `--cwd PATH` | Existing working directory; relative paths resolve against the invoking directory. Required for ordinary CLI spawns, inherited from the source for branches. |
-| `--provider codex\|claude` | Provider override; otherwise selected by the role/defaults. |
+| `--provider codex\|claude\|antigravity` | Provider override; otherwise selected by the role/defaults. |
 | `--auth NAME` | Subscription/API-key profile or same-provider fallback group. |
 | `--model MODEL`, `--effort E` | Shortcuts for the two typed catalog keys; validated together against the login catalog. |
 | `--preset NAME` | Select a configured role; mutually exclusive with the positional role. |
@@ -1949,6 +2007,7 @@ Discover the supported settings without starting a provider:
 hivectl options catalog
 hivectl options catalog --provider codex --model gpt-6-luna
 hivectl options catalog --provider claude --model claude-sonnet-4-6
+hivectl options catalog --provider antigravity --model gemini-4-hydrogen
 ```
 
 The catalog reports types, accepted values and bounds, defaults, scopes, native

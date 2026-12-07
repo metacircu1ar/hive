@@ -162,7 +162,8 @@ fn version_output_formats_need_neither_home_nor_config() {
                         {"provider":"codex","minimum":"0.154.0","last_tested":"0.161.0",
                             "corpus_versions":["0.154.0","0.161.0"]},
                         {"provider":"claude","minimum":"2.1.285","last_tested":"2.1.285",
-                            "corpus_versions":["2.1.285"]}
+                            "corpus_versions":["2.1.285"]},
+                        {"provider":"antigravity","minimum":"0.0.0","last_tested":"1.5.25","corpus_versions":[]}
                     ],
                 })
             );

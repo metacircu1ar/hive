@@ -128,6 +128,7 @@ fn purged_parent_still_selects_surviving_children() {
     parent.task_outcome = TaskOutcome::Completed;
     c.store().save(&parent).unwrap();
     let mut child = agent("child");
+    child.tool_catalog = crate::compatibility::AgentCatalog::V1;
     child.parent_id = Some(parent.id.clone());
     c.store().save(&child).unwrap();
     for purged in [false, true] {
@@ -141,6 +142,18 @@ fn purged_parent_still_selects_surviving_children() {
             .unwrap();
         }
         assert_eq!(ids(&c, json!({"op":"agents","parent":"parent"})), ["child"]);
+        let request = RequestEnvelope::new(json!({"op":"agents","parent":"parent"}))
+            .with_control_protocol(Some(1));
+        let v1 = c
+            .dispatch(
+                &crate::runtime::caller::Caller::Human,
+                "v1-filter",
+                &request,
+                &crate::runtime::core::preflight::Facts::default(),
+            )
+            .map(crate::api::value)
+            .unwrap();
+        assert_eq!(v1["agents"][0]["id"], "child");
         assert!(ids(&c, json!({"op":"agents","parent":"child"})).is_empty());
         assert!(
             ids(

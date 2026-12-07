@@ -21,6 +21,7 @@ fn fixture() -> (tempfile::TempDir, State, Binding) {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();
@@ -56,6 +57,7 @@ fn launch_crash_fixture() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.lookup("main", &profile).unwrap().unwrap();
     if phase == "writer_pending" {
@@ -141,6 +143,7 @@ fn claude_namespace_is_normalized_and_keychain_account_stays_pinned() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();
@@ -235,6 +238,7 @@ fn claude_index_rejects_missing_pinned_keychain_account() {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.register("main", &profile).unwrap();
     let _fork = crate::os::fork_guard().unwrap();

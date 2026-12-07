@@ -48,6 +48,7 @@ fn replacement_and_wal_export_never_lock_modify_or_adopt_old_controller() {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();

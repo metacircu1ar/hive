@@ -24,6 +24,7 @@ use std::{
 // Bound final process-group disappearance checks after the leader is reaped.
 const GROUP_EXIT_GRACE: Duration = Duration::from_secs(2);
 
+pub(crate) mod acp;
 mod cancel;
 mod captured;
 mod login;

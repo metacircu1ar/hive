@@ -66,6 +66,7 @@ fn fields(value: &Values) -> impl Iterator<Item = (&'static str, bool, Use)> {
             claude_profile => "--claude-profile", codex_model => "--codex-model",
             claude_model => "--claude-model", codex_effort => "--codex-effort",
             claude_effort => "--claude-effort",
+            antigravity_profile => "--antigravity-profile", antigravity_model => "--antigravity-model", antigravity_effort => "--antigravity-effort",
             embedding_config => "--embedding-config", comb_bin => "--comb-bin",
             no_comb => "--no-comb", no_comb_roles => "--no-comb-roles",
             collectors => "--collectors", user_skills => "--user-skills",

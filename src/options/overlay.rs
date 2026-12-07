@@ -1,14 +1,14 @@
 //! Strict, bounded native configuration snapshots mapped onto catalog identities.
 use super::{NATIVE_CONFIG_BYTES, OptionMap, catalog};
+use crate::decode::StrictJson;
 use crate::{
     error::{Error, Result},
     provider::Provider,
 };
 use hive_input::{Code, InputError};
-use serde::{Deserialize, Deserializer, Serialize, de};
-use serde_json::{Map, Number, Value};
+use serde::{Deserialize, Serialize};
+use serde_json::{Number, Value};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,11 +57,16 @@ impl NativeConfig {
             return Err(invalid_config("native configuration no larger than 64 KiB"));
         }
         let kind = match provider {
+            Provider::Antigravity => {
+                return Err(invalid_config(
+                    "Antigravity uses typed model and effort options",
+                ));
+            }
             Provider::Codex => NativeConfigKind::CodexToml,
             Provider::Claude => NativeConfigKind::ClaudeJson,
         };
-        let parsed = match provider {
-            Provider::Codex => {
+        let parsed = match kind {
+            NativeConfigKind::CodexToml => {
                 if content.trim().is_empty() {
                     return Ok(None);
                 }
@@ -71,7 +76,7 @@ impl NativeConfig {
                     .map_err(|_| invalid_config("strict Codex TOML using cataloged scalar keys"))?;
                 toml_value(value)
             }
-            Provider::Claude => {
+            NativeConfigKind::ClaudeJson => {
                 let mut decoder = serde_json::Deserializer::from_str(content);
                 StrictJson::deserialize(&mut decoder)
                     .and_then(|value| decoder.end().map(|()| value.0))
@@ -192,70 +197,6 @@ fn toml_value(value: toml::Value) -> Value {
                 .map(|(key, value)| (key, toml_value(value)))
                 .collect(),
         ),
-    }
-}
-
-struct StrictJson(Value);
-impl<'de> Deserialize<'de> for StrictJson {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
-        deserializer.deserialize_any(StrictVisitor)
-    }
-}
-struct StrictVisitor;
-impl<'de> de::Visitor<'de> for StrictVisitor {
-    type Value = StrictJson;
-    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("JSON without duplicate object keys")
-    }
-    fn visit_bool<E: de::Error>(self, value: bool) -> std::result::Result<Self::Value, E> {
-        Ok(StrictJson(Value::Bool(value)))
-    }
-    fn visit_i64<E: de::Error>(self, value: i64) -> std::result::Result<Self::Value, E> {
-        Ok(StrictJson(Value::Number(value.into())))
-    }
-    fn visit_u64<E: de::Error>(self, value: u64) -> std::result::Result<Self::Value, E> {
-        Ok(StrictJson(Value::Number(value.into())))
-    }
-    fn visit_f64<E: de::Error>(self, value: f64) -> std::result::Result<Self::Value, E> {
-        Number::from_f64(value)
-            .map(|value| StrictJson(Value::Number(value)))
-            .ok_or_else(|| E::custom("non-finite JSON number"))
-    }
-    fn visit_str<E: de::Error>(self, value: &str) -> std::result::Result<Self::Value, E> {
-        Ok(StrictJson(Value::String(value.into())))
-    }
-    fn visit_string<E: de::Error>(self, value: String) -> std::result::Result<Self::Value, E> {
-        Ok(StrictJson(Value::String(value)))
-    }
-    fn visit_none<E: de::Error>(self) -> std::result::Result<Self::Value, E> {
-        Ok(StrictJson(Value::Null))
-    }
-    fn visit_unit<E: de::Error>(self) -> std::result::Result<Self::Value, E> {
-        Ok(StrictJson(Value::Null))
-    }
-    fn visit_seq<A: de::SeqAccess<'de>>(
-        self,
-        mut sequence: A,
-    ) -> std::result::Result<Self::Value, A::Error> {
-        let mut values = Vec::new();
-        while let Some(value) = sequence.next_element::<StrictJson>()? {
-            values.push(value.0);
-        }
-        Ok(StrictJson(Value::Array(values)))
-    }
-    fn visit_map<A: de::MapAccess<'de>>(
-        self,
-        mut object: A,
-    ) -> std::result::Result<Self::Value, A::Error> {
-        let mut keys = BTreeSet::new();
-        let mut values = Map::new();
-        while let Some(key) = object.next_key::<String>()? {
-            if !keys.insert(key.clone()) {
-                return Err(de::Error::custom("duplicate JSON key"));
-            }
-            values.insert(key, object.next_value::<StrictJson>()?.0);
-        }
-        Ok(StrictJson(Value::Object(values)))
     }
 }
 

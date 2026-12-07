@@ -1,0 +1,64 @@
+{
+  "provider": "antigravity",
+  "entries": [
+    {
+      "key": "model",
+      "value_type": "model",
+      "values": [],
+      "minimum": null,
+      "maximum": null,
+      "scope": "session",
+      "mapping": {
+        "route": "acp_config",
+        "key": "model"
+      },
+      "overlay_key": null,
+      "default": null,
+      "models": "live_catalog",
+      "owned": false,
+      "available": true,
+      "alternative": null,
+      "verification": "session_config_options",
+      "reset": "set_config_option",
+      "reset_value": null,
+      "description": "Model advertised by the selected login.",
+      "evidence": [
+        "https://antigravity.google/docs/cli/acp/"
+      ],
+      "verified_versions": [
+        "1.5.25"
+      ],
+      "minimum_version": "0.0.0"
+    },
+    {
+      "key": "effort",
+      "value_type": "effort",
+      "values": [],
+      "minimum": null,
+      "maximum": null,
+      "scope": "session",
+      "mapping": {
+        "route": "acp_config",
+        "key": "thought_level"
+      },
+      "overlay_key": null,
+      "default": null,
+      "models": "live_efforts",
+      "owned": false,
+      "available": true,
+      "alternative": null,
+      "verification": "session_config_options",
+      "reset": "set_config_option",
+      "reset_value": null,
+      "description": "Reasoning effort advertised by the selected model.",
+      "evidence": [
+        "https://antigravity.google/docs/cli/acp/"
+      ],
+      "verified_versions": [
+        "1.5.25"
+      ],
+      "minimum_version": "0.0.0"
+    }
+  ],
+  "model_rules": {}
+}

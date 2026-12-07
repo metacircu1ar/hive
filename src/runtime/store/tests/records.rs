@@ -380,8 +380,8 @@ fn corrupted_replay_is_an_error_and_identity_conflicts_still_precede_decoding() 
         store
             .connection
             .execute(
-                "INSERT OR REPLACE INTO requests VALUES('human','retry','body',?1,1)",
-                [response],
+                "INSERT OR REPLACE INTO requests VALUES('human','retry','body',?1,?2)",
+                rusqlite::params![response, crate::compatibility::CONTROL_PROTOCOL],
             )
             .unwrap();
         assert_eq!(
@@ -422,7 +422,7 @@ fn replay_protocol_mismatch_returns_original_request_id_without_reexecution() {
         Some(original.clone())
     );
     let mismatch = store
-        .prior_protocol("human", "retry", "body", 2)
+        .prior_protocol("human", "retry", "body", 1)
         .unwrap()
         .unwrap();
     assert_eq!(mismatch["error"]["code"], "replay_unavailable");
@@ -434,7 +434,7 @@ fn replay_protocol_mismatch_returns_original_request_id_without_reexecution() {
     );
     assert_eq!(
         store
-            .prior_protocol("human", "retry", "changed", 2)
+            .prior_protocol("human", "retry", "changed", 1)
             .unwrap_err()
             .code(),
         "request_conflict"

@@ -373,7 +373,10 @@ fn native_image_charges_survive_retries_and_rollback_atomically() {
         store.attach(id, &items).unwrap();
     }
     let failed: Result<()> = store.atomic(|s| {
-        s.plan_message_images(&mut s.next_message("a")?.unwrap())?;
+        s.plan_message_images(
+            &mut s.next_message("a")?.unwrap(),
+            crate::config::Provider::Codex,
+        )?;
         Err(Error::invalid_request("rollback"))
     });
     assert!(failed.is_err());
@@ -381,13 +384,13 @@ fn native_image_charges_survive_retries_and_rollback_atomically() {
     for n in [10, 20] {
         let mut message = store.next_message("a").unwrap().unwrap();
         store
-            .atomic(|s| s.plan_message_images(&mut message))
+            .atomic(|s| s.plan_message_images(&mut message, crate::config::Provider::Codex))
             .unwrap();
         let charged = store.image_usage("a").unwrap();
         assert_eq!(charged.images, n);
         let mut replay = store.next_message("a").unwrap().unwrap();
         store
-            .atomic(|s| s.plan_message_images(&mut replay))
+            .atomic(|s| s.plan_message_images(&mut replay, crate::config::Provider::Codex))
             .unwrap();
         assert_eq!(store.image_usage("a").unwrap(), charged);
         store
@@ -396,7 +399,7 @@ fn native_image_charges_survive_retries_and_rollback_atomically() {
     }
     let mut overflow = store.next_message("a").unwrap().unwrap();
     store
-        .atomic(|s| s.plan_message_images(&mut overflow))
+        .atomic(|s| s.plan_message_images(&mut overflow, crate::config::Provider::Codex))
         .unwrap();
     assert!(overflow.attachments.iter().all(|a| a.delivery
         == Delivery::Reference {

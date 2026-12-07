@@ -78,12 +78,17 @@ impl Queries {
 }
 
 impl Store {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "All five inputs belong to the same transaction, including live owners and the negotiated protocol."
+    )]
     pub(in crate::runtime) fn purge(
         &self,
         request: &str,
         target: &str,
         options: api::PurgeOptions,
         running: &HashSet<String>,
+        protocol: Option<u32>,
     ) -> Result<api::PurgeResponse> {
         let api::PurgeOptions {
             recursive,
@@ -107,7 +112,7 @@ impl Store {
                 "and provider-side history; working directories",
             ),
         };
-        self.collect_purge_candidates(running, &mut response)?;
+        self.collect_purge_candidates(running, &mut response, protocol)?;
         if !dry_run && response.blocked_agents != 0 {
             return Err(Error::agent_busy(concat!(
                 "Purge requires every selected agent to be ended and safely released. ",
@@ -136,6 +141,7 @@ impl Store {
         &self,
         running: &HashSet<String>,
         response: &mut api::PurgeResponse,
+        protocol: Option<u32>,
     ) -> Result<()> {
         let mut after = String::new();
         loop {
@@ -152,6 +158,9 @@ impl Store {
             } in rows
             {
                 let agent = super::decode_agent(&raw)?;
+                if protocol == Some(1) {
+                    crate::runtime::legacy::profile(&agent.profile, &agent.id)?;
+                }
                 if agent.id != id {
                     return Err(Error::database_error("Invalid purge agent identity."));
                 }

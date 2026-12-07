@@ -64,6 +64,7 @@ fn recovery_rejects_incomplete_credential_attempt_instead_of_skipping_it() {
             launcher: crate::launch::test_cache().unwrap(),
             codex: "unused".into(),
             claude: "unused".into(),
+            agy: "/missing-fixture-agy".into(),
             probe_timeout: Duration::from_secs(1),
             login_timeout: Duration::from_secs(1),
             browser: false,
@@ -123,6 +124,7 @@ fn verification_outcomes_keep_their_precedence_over_recovery() {
         method: crate::config::Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let mut report = Report::new("main", &profile, None);
     report.verification = Some(Verification::Pending);

@@ -1,9 +1,11 @@
 //! Named JSON records and literal enums for `Hive`'s own stored data.
+mod strict;
 use serde::{
     Deserialize, Deserializer,
     de::{DeserializeOwned, Visitor},
 };
 use std::{borrow::Cow, fmt, marker::PhantomData};
+pub(crate) use strict::StrictJson;
 
 /// Borrow retained Value strings and plain input; own escaped decoder text.
 pub(crate) fn text<'de, D: Deserializer<'de>>(d: D) -> Result<Cow<'de, str>, D::Error> {

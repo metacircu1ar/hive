@@ -2,7 +2,7 @@
 use super::{
     ActiveTurn, AgentState, Control, Error, EventKind, ExecutionHandle, IncomingFrame, Input,
     MessageState, ParamsRef, RequestEnvelope, Result, ServerMethod, Session, Value, outgoing,
-    response, validate_tool,
+    response, validate_catalog_tool,
 };
 use crate::runtime::Core;
 use crate::runtime::api::{self, events};
@@ -57,6 +57,8 @@ pub(super) async fn handle(
                 .await?;
         }
         Ok(())
+    } else if matches && *method == ServerMethod::AntigravityUsage {
+        super::native_usage::record_acp(execution, params).await
     } else if matches && *method == ServerMethod::ClaudeModelUsage {
         super::native_usage::record(execution, rpc, params).await
     } else if matches {
@@ -149,7 +151,7 @@ pub(super) async fn dispatch_tool(
     ))?;
     // Tool arguments remain opaque coordination input; only the existing op/ID edits follow.
     let mut args = params.arguments().clone();
-    if let Err(error) = validate_tool(name, &args) {
+    if let Err(error) = validate_catalog_tool(execution.catalog, name, &args) {
         return Ok(ToolOutcome::Rejected(error));
     }
     Ok({
@@ -238,6 +240,7 @@ impl CompletedTurn {
             || agent.control.is_some()
             || agent.redirect_pending
             || core.shutdown().load(std::sync::atomic::Ordering::Relaxed);
+        core.store().invalidate_native(agent)?;
         agent.clear_turn();
         if agent.control == Some(Control::Interrupt) {
             agent.control = None;

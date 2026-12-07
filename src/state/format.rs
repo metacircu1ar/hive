@@ -8,7 +8,8 @@ use crate::{
 use hive_input::compatibility::Marker;
 use std::{fs, io, os::unix::fs::PermissionsExt, path::Path};
 
-const BYTES: &[u8] = b"{\"format\":1}\n";
+pub(super) const BYTES: &[u8] = b"{\"format\":2}\n";
+pub(super) const RELEASED_V1: u32 = 1;
 
 pub(super) fn check(root: &Path) -> Result<bool> {
     if super::recovery::exists(&root.join(hive_setup_support::migration::PENDING))? {
@@ -17,12 +18,18 @@ pub(super) fn check(root: &Path) -> Result<bool> {
                 run hivectl state upgrade with its matching build.",
         ));
     }
-    marker(root)
+    match migration_marker(root)? {
+        None => Ok(false),
+        Some(RELEASED_V1) => Err(upgrade_required()),
+        Some(_) => Ok(true),
+    }
 }
 
-pub(super) fn marker(root: &Path) -> Result<bool> {
+/// The migration owner may inspect a released predecessor or a marker adjacent
+/// to a pending intent. Ordinary callers must use `check`.
+pub(super) fn migration_marker(root: &Path) -> Result<Option<u32>> {
     if !super::recovery::exists(root)? {
-        return Ok(false);
+        return Ok(None);
     }
     check_path(root, true)?;
     let path = root.join("format");
@@ -34,14 +41,25 @@ pub(super) fn marker(root: &Path) -> Result<bool> {
             .map_err(Error::state_io_from)?
             .is_none()
         {
-            return Ok(false);
+            return Ok(None);
         }
         return Err(unsupported());
     }
     let bytes = super::read_json_bytes(&path, super::Replaced::Refuse)?;
-    hive_input::compatibility::record::decode::<Marker>(&bytes, &compatibility::STATE)
-        .map_err(record_error)?;
-    Ok(true)
+    let marker = hive_input::compatibility::record::decode_with::<Marker>(&bytes, |value| {
+        if value.get("format").and_then(serde_json::Value::as_u64) == Some(u64::from(RELEASED_V1)) {
+            return Ok(());
+        }
+        hive_input::compatibility::record::classify(value, &compatibility::STATE)
+    })
+    .map_err(record_error)?;
+    Ok(Some(marker.format))
+}
+
+pub(super) fn upgrade_required() -> Error {
+    Error::unsupported_schema(
+        "Hive state format 1 requires an upgrade. Stop its daemon and run hivectl state upgrade.",
+    )
 }
 
 fn record_error(error: hive_input::compatibility::record::Error) -> Error {
@@ -206,7 +224,7 @@ mod tests {
             let bytes = fs::read(state.root.join("format")).unwrap();
             let marker: Marker = serde_json::from_slice(&bytes).unwrap();
             assert_eq!(marker, Marker::current(&compatibility::STATE));
-            crate::compatibility::contract("state-marker.json", &marker);
+            crate::compatibility::contract("v2/state-marker.json", &marker);
             drop(state.initialize().unwrap());
             assert_eq!(fs::read(state.root.join("format")).unwrap(), bytes);
         }
@@ -241,9 +259,9 @@ mod tests {
     #[test]
     fn future_and_malformed_markers_are_refused_unchanged() {
         for (bytes, code) in [
-            (b"{\"format\":2}".as_slice(), "newer_format"),
+            (b"{\"format\":3}".as_slice(), "newer_format"),
             (
-                b"{\"format\":2,\"new_field\":true}".as_slice(),
+                b"{\"format\":3,\"new_field\":true}".as_slice(),
                 "newer_format",
             ),
             (b"{\"format\":0}".as_slice(), "unsupported_schema"),

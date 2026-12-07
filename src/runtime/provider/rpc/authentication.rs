@@ -11,6 +11,10 @@ impl Rpc {
         home: &Path,
     ) -> Result<()> {
         self.expected_method = credential.method();
+        if let Some(codec) = &mut self.antigravity {
+            codec.authenticate(self.expected_method, home)?;
+            return Ok(());
+        }
         self.private_bootstrap = self.expected_method == Method::ApiKey;
         let result = (|| {
             self.initialize()?;
@@ -46,7 +50,9 @@ impl Rpc {
         result
     }
     pub(crate) fn validate_account(&mut self) -> Result<()> {
-        let valid = if let Some(codec) = &mut self.claude {
+        let valid = if let Some(codec) = &self.antigravity {
+            codec.authenticated() && self.expected_method == Method::Subscription
+        } else if let Some(codec) = &mut self.claude {
             let valid = codec.check_method(self.expected_method);
             self.account_identity = (self.expected_method == Method::Subscription)
                 .then(|| codec.account_identity().map(str::to_owned))
@@ -60,6 +66,7 @@ impl Rpc {
             match self.expected_method {
                 Method::Subscription => account.subscription_account(),
                 Method::ApiKey => account.api_account(),
+                Method::Adc => false,
             }
         };
         if valid {

@@ -16,6 +16,7 @@ fn fixture() -> (tempfile::TempDir, State, Lock) {
                 method: Method::Subscription,
                 api_key_env: None,
                 api_key_file: None,
+                adc: None,
             },
         )
         .unwrap();

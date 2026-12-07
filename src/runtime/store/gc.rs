@@ -61,15 +61,27 @@ impl Store {
         request: &str,
         args: &api::GcArgs,
         running: &HashSet<String>,
+        protocol: Option<u32>,
     ) -> Result<api::GcPage> {
-        self.gc_with_planner(request, args, running, &mut NativePlanner::gc())
+        self.gc_with_planner(
+            request,
+            args,
+            running,
+            &mut NativePlanner::gc(),
+            protocol == Some(1),
+        )
     }
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The transaction needs the request identity, scope, live owners and protocol view to plan cleanup."
+    )]
     pub(in crate::runtime::store) fn gc_with_planner(
         &self,
         request: &str,
         args: &api::GcArgs,
         running: &HashSet<String>,
         planner: &mut NativePlanner,
+        legacy: bool,
     ) -> Result<api::GcPage> {
         let api::GcOptions {
             before,
@@ -95,7 +107,11 @@ impl Store {
         let rows = self.gc_candidates(before, after)?;
         debug_assert!(rows.len() <= CANDIDATES);
         self.create_purge_scope()?;
-        let mut pass = Pass { page, cursor };
+        let mut pass = Pass {
+            legacy,
+            page,
+            cursor,
+        };
         for row in rows {
             if !pass.select(
                 self,
@@ -123,6 +139,7 @@ impl Store {
 }
 
 struct Pass {
+    legacy: bool,
     page: api::GcPage,
     cursor: api::GcCursor,
 }
@@ -134,7 +151,9 @@ impl Pass {
         options: api::CleanupOptions,
         planner: &mut NativePlanner,
     ) -> Result<api::GcPage> {
-        let Self { mut page, cursor } = self;
+        let Self {
+            mut page, cursor, ..
+        } = self;
         store.prepare_purge_snapshots()?;
         let counts = store.purge_counts()?;
         page.stats.messages = crate::convert::usize_u64(counts.messages);
@@ -175,8 +194,15 @@ impl Pass {
         running: &HashSet<String>,
         planner: Option<&mut NativePlanner>,
     ) -> Result<bool> {
-        let Self { page, cursor } = self;
+        let Self {
+            page,
+            cursor,
+            legacy,
+        } = self;
         let agent = store.agent(&row.id)?;
+        if *legacy {
+            crate::runtime::legacy::profile(&agent.profile, &agent.id)?;
+        }
         if row.id.is_empty()
             || agent.id != row.id
             || agent.ended_at != Some(row.ended_at)

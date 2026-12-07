@@ -84,6 +84,7 @@ async fn purge_fixture_agent(runtime: &RuntimeFixture) {
                     keep_native_history: false,
                 },
                 c.running(),
+                None,
             )?;
             Ok(())
         })

@@ -62,7 +62,7 @@ class StateCorpus:
             self.queued.append((arguments, call(*arguments)))
         attachment.unlink()
 
-    def verify(self, call, wait, state):
+    def verify(self, call, wait, state, replay):
         restored = call("status", self.child)["agent"]
         for field in ("thread_id", "auth_generation", "branched_from_agent_id", "branch_phase"):
             require(
@@ -75,7 +75,7 @@ class StateCorpus:
         )
         require(call(*self.output_args) == self.output, "Upgrade lost retained output")
         for arguments, response in self.queued:
-            require(call(*arguments) == response, "Upgrade lost queued request deduplication")
+            replay(arguments, response)
         call("resume", self.child)
         last = self.queued[-1][1]["message_id"]
         wait(

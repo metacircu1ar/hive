@@ -66,6 +66,7 @@ impl Auth {
     pub(crate) fn recover(&self, name: &str) -> Result<RecoveryOutcome> {
         self.state.check_format()?;
         let profile = self.config.profile(name)?;
+        profile.require_auth_method()?;
         let mut verification = None;
         let mut success = true;
         let recovery = match self.state.lookup(name, profile) {

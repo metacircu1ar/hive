@@ -768,3 +768,123 @@ fn approval_response_caps_keep_corruption_closed_and_replay_precedence() {
         "approval_closed"
     );
 }
+
+#[test]
+fn native_permission_is_visible_on_v2_and_cannot_be_answered_as_an_ask() {
+    use crate::runtime::{core::preflight::Facts, hub::Caller};
+    let temp = crate::runtime::test_directory();
+    let mut core = core(temp.path());
+    core.store().save(&agent("worker")).unwrap();
+    db(&temp).execute_batch(
+        "INSERT INTO approvals(id,agent,execution,turn,message,destructive,state,created_at,origin,native_process,native_session,native_request,native_delivery)
+         VALUES ('00000000-0000-4000-8000-000000000007','worker','exec','turn','permission',0,'pending',1,'acp','process','session','7','pending');"
+    ).unwrap();
+    for request in [
+        json!({"op":"approval","approval_id":"00000000-0000-4000-8000-000000000007"}),
+        json!({"op":"approvals"}),
+    ] {
+        let read = RequestEnvelope::new(request);
+        let legacy = read.clone().with_control_protocol(Some(1));
+        assert_eq!(
+            core.dispatch(&Caller::Human, "lookup", &legacy, &Facts::default())
+                .err()
+                .unwrap()
+                .code(),
+            "incompatible_protocol"
+        );
+        let current = core
+            .dispatch(&Caller::Human, "lookup", &read, &Facts::default())
+            .unwrap()
+            .into_value();
+        if current.get("approval").is_some() {
+            assert_eq!(
+                current["approval"]["native_permission"],
+                json!({"process":"process","session":"session","request":7,"delivery":"pending"})
+            );
+            assert_eq!(current["approval"]["response_message"], Value::Null);
+        } else {
+            assert_eq!(current["approvals"][0]["native_delivery"], "pending");
+        }
+    }
+    let respond =
+        RequestEnvelope::new(json!({"op":"respond","approval_id":"00000000-0000-4000-8000-000000000007","action":"accept"}))
+            .with_control_protocol(Some(1));
+    assert_eq!(
+        core.dispatch(&Caller::Human, "answer", &respond, &Facts::default())
+            .err()
+            .unwrap()
+            .code(),
+        "incompatible_protocol"
+    );
+    assert!(!core.store().request_used("human", "answer").unwrap());
+    assert_eq!(
+        core.store()
+            .approval("00000000-0000-4000-8000-000000000007")
+            .unwrap()
+            .state,
+        crate::approvals::ApprovalState::Pending
+    );
+}
+
+#[test]
+fn native_decision_has_one_claim_and_stays_on_the_originating_turn() {
+    use crate::approvals::{ApprovalAction, NativeDelivery, NativeRequestId};
+    use crate::runtime::domain::ProviderProcess;
+    let temp = crate::runtime::test_directory();
+    let mut core = core(temp.path());
+    let mut a = running(&core, "worker");
+    a.profile.provider = crate::config::Provider::Antigravity;
+    a.thread_id = Some("session".into());
+    a.provider_process = Some(ProviderProcess::Started {
+        id: "process".into(),
+        pid: 10,
+        before: 1,
+        after: 1,
+    });
+    core.store().save(&a).unwrap();
+    let id = core
+        .store()
+        .begin_native_approval(&a, NativeRequestId::String("opaque".into()), "note.txt")
+        .unwrap();
+    let db = db(&temp);
+    let messages = count(&db, "messages");
+    assert_eq!(core.store().claim_native_answer(&a, &id).unwrap(), None);
+    let response = respond(&mut core, &id, "decision");
+    assert!(response["message_id"].is_null());
+    assert_eq!(count(&db, "messages"), messages);
+    assert_eq!(
+        core.store().claim_native_answer(&a, &id).unwrap(),
+        Some(ApprovalAction::Accept)
+    );
+    assert_eq!(
+        core.store()
+            .approval(&id)
+            .unwrap()
+            .native_permission
+            .unwrap()
+            .delivery,
+        NativeDelivery::Uncertain
+    );
+    assert!(core.store().claim_native_answer(&a, &id).is_err());
+    core.store().native_sent(&a, &id).unwrap();
+    assert_eq!(
+        core.store()
+            .approval(&id)
+            .unwrap()
+            .native_permission
+            .unwrap()
+            .delivery,
+        NativeDelivery::Sent
+    );
+    let pending = core
+        .store()
+        .begin_native_approval(&a, NativeRequestId::Integer(41), "second.txt")
+        .unwrap();
+    core.store().recover_native_approvals().unwrap();
+    let stale = core.store().approval(&pending).unwrap();
+    assert_eq!(stale.state, ApprovalState::Withdrawn);
+    assert_eq!(
+        stale.native_permission.unwrap().delivery,
+        NativeDelivery::Invalidated
+    );
+}

@@ -48,6 +48,7 @@ fn shared_ancestors_cross_pages_without_scanning_an_oversized_final_owner() {
                     &args,
                     &HashSet::new(),
                     &mut Planner::new(Some(100), Some(1)),
+                    false,
                 )
             })
             .unwrap();
@@ -69,6 +70,7 @@ fn shared_ancestors_cross_pages_without_scanning_an_oversized_final_owner() {
                 &args,
                 &HashSet::new(),
                 &mut Planner::new(Some(100), Some(1)),
+                false,
             )
         })
         .unwrap();
@@ -114,6 +116,7 @@ fn last_owner_is_charged_in_the_same_page_and_preview_matches_selection() {
                         &args,
                         &HashSet::new(),
                         &mut Planner::new(Some(100), Some(cap)),
+                        false,
                     )
                 })
                 .unwrap()
@@ -154,6 +157,7 @@ fn work_budget_preserves_all_bindings_of_a_multi_generation_candidate() {
                 &args,
                 &HashSet::new(),
                 &mut Planner::new(Some(4), Some(100)),
+                false,
             )
         })
         .unwrap();
@@ -196,7 +200,7 @@ fn gc_pages_bound_candidates_and_native_cleanup_batches() {
     let args: GcArgs = serde_json::from_value(serde_json::json!({"before": 10})).unwrap();
     DIRECTORY_VISITS.set(0);
     let page = store
-        .atomic(|s| s.gc("page1", &args, &HashSet::new()))
+        .atomic(|s| s.gc("page1", &args, &HashSet::new(), None))
         .unwrap();
     assert_eq!(page.stats.deleted_agents, (count - 1) as u64);
     assert_eq!(
@@ -215,7 +219,7 @@ fn gc_pages_bound_candidates_and_native_cleanup_batches() {
     let mut args = args;
     args.after = page.next_after.unwrap().into();
     let page = store
-        .atomic(|s| s.gc("page2", &args, &HashSet::new()))
+        .atomic(|s| s.gc("page2", &args, &HashSet::new(), None))
         .unwrap();
     assert_eq!(page.stats.deleted_agents, 1);
     assert!(page.next_after.is_none());
@@ -277,6 +281,7 @@ fn gc_file_budget_defers_whole_agents_and_resumes_without_losing_ownership() {
                     &args,
                     &HashSet::new(),
                     &mut Planner::new(Some(100), Some(4)),
+                    false,
                 )
             })
             .unwrap();
@@ -329,6 +334,7 @@ fn gc_oversized_outbox_keeps_agent_and_bindings_for_explicit_purge() {
                 &args,
                 &HashSet::new(),
                 &mut Planner::new(Some(work), Some(files)),
+                false,
             )
         })
         .unwrap();
@@ -380,6 +386,7 @@ fn keep_history_preview_and_real_gc_bypass_the_same_native_limits() {
                     // Each candidate is individually over this cap. Keep must bypass it
                     // even in a preview, and cannot call a budgeted discovery on cache miss.
                     &mut Planner::new(Some(100), Some(2)),
+                    false,
                 )
             })
             .unwrap()
@@ -431,6 +438,7 @@ fn oversized_first_candidate_does_not_starve_a_later_small_generation() {
                 &args,
                 &HashSet::new(),
                 &mut Planner::new(Some(work), Some(files)),
+                false,
             )
         })
         .unwrap();
@@ -452,6 +460,7 @@ fn oversized_first_candidate_does_not_starve_a_later_small_generation() {
                 &args,
                 &HashSet::new(),
                 &mut Planner::new(Some(work), Some(files)),
+                false,
             )
         })
         .unwrap();

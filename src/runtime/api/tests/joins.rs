@@ -374,7 +374,7 @@ fn idle_completion_after_joined_turn_keeps_ordinary_parent_notification() {
 #[test]
 fn join_input_absence_is_typed_only_at_read_boundary_after_option_validation() {
     let temp = crate::runtime::test_directory();
-    let c = core(temp.path());
+    let mut c = core(temp.path());
     let changes = c.store().total_changes();
     assert!(
         c.store()
@@ -407,6 +407,18 @@ fn join_input_absence_is_typed_only_at_read_boundary_after_option_validation() {
     }
     assert_eq!(c.store().total_changes(), changes);
     let join = c.store().create_join("human", "round", None).unwrap();
+    let v1 = RequestEnvelope::new(json!({"op":"read","target":format!("join:{join}")}))
+        .with_control_protocol(Some(1));
+    let released = c
+        .dispatch(
+            &crate::runtime::caller::Caller::Human,
+            "read-human-join",
+            &v1,
+            &crate::runtime::core::preflight::Facts::default(),
+        )
+        .map(crate::api::value)
+        .unwrap();
+    assert_eq!(released["requester"], "human");
     let found =
         pagination::observe(&c, json!({"op":"read","target":format!("join:{join}")})).unwrap();
     assert_eq!(found["join_id"], join);

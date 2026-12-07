@@ -36,6 +36,7 @@ pub use crate::provider::Provider;
 pub enum Method {
     Subscription,
     ApiKey,
+    Adc,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -47,6 +48,24 @@ pub struct Profile {
     pub api_key_env: Option<String>,
     #[serde(default)]
     pub api_key_file: Option<PathBuf>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "auth_profile::adc"
+    )]
+    pub adc: Option<AdcSource>,
+}
+
+/// An explicit reference to Application Default Credentials. Hive stores the
+/// operator's selection, never the contents of the credential file.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AdcSource {
+    pub credentials_file: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
 }
 
 mod auth_groups;
@@ -321,6 +340,11 @@ impl Config {
         let directory = path.parent().ok_or_else(invalid)?;
         let mut config = Self::parse_unvalidated(input)?;
         for profile in config.auth_profiles.values_mut() {
+            if let Some(adc) = &mut profile.adc
+                && adc.credentials_file.is_relative()
+            {
+                adc.credentials_file = directory.join(&adc.credentials_file);
+            }
             if let Some(file) = &mut profile.api_key_file
                 && file.is_relative()
             {
@@ -393,6 +417,15 @@ impl Config {
     }
     fn validate_values(&self) -> Result<()> {
         self.logging.backend()?;
+        if self
+            .auth_profiles
+            .values()
+            .filter(|p| p.provider == Provider::Antigravity && p.method == Method::Subscription)
+            .count()
+            > 1
+        {
+            return Err(invalid());
+        }
         let runtime_settings = &self.runtime;
         if runtime_settings.max_agents == 0
             || runtime_settings.max_agents > MAX_CONFIGURED_AGENTS

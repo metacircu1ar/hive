@@ -34,6 +34,14 @@ pub(super) fn profiles(
         );
     }
     for name in config.auth_profiles.keys() {
+        if config.auth_profiles[name].provider == crate::config::Provider::Antigravity {
+            report.add(
+                "antigravity_acp",
+                Status::Warning,
+                api::value("Hosted Antigravity tools require a capability check in this daemon."),
+                vec![format!("{} verify-antigravity --auth {} --capability hosted-tools --live --model MODEL --effort EFFORT",command(cli,config_path,root,"verify-antigravity"),quote(name))],
+            );
+        }
         profile(
             crate::cli::Invocation {
                 cli,

@@ -47,8 +47,11 @@ pub(crate) use responses::{
 #[cfg(feature = "comb")]
 pub(crate) use responses::{CollectorReply, ValueError};
 pub(crate) use tools::{
-    contextualize as tool_input_context, error as tool_input_error, tools, validate_tool,
+    catalog_tools, contextualize as tool_input_context, error as tool_input_error,
+    validate_catalog_tool,
 };
+#[cfg(test)]
+pub(crate) use tools::{tools, validate_tool};
 
 #[cfg(test)]
 // Test fixtures and assertions deliberately panic on failure.

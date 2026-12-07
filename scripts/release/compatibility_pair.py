@@ -6,7 +6,9 @@ from .acceptance import json_command, running, wait_for, require, mock_login
 from .compatibility_corpus import StateCorpus, KnowledgeCorpus, completed
 from . import compatibility_transcripts as transcripts
 from .compatibility_mcp import McpClient
-from .compatibility_readers import check_previous_reader, refuse_newer
+from .compatibility_readers import check_previous_reader, identity, refuse_newer
+from .compatibility_skew import protocol
+from .process import run as run_process
 from .files import atomic_write_json, atomic_write_text
 
 
@@ -22,6 +24,8 @@ class Pair:
         self.daemon = daemon
         self.comb_client = comb_client
         self.comb_server = comb_server
+        ranges = [protocol(identity(binary), "control_protocol") for binary in (cli, daemon)]
+        self.seed_protocol = min(row["maximum"] for row in ranges)
         self.initialize()
         with running(
             self.producer + ["serve", "--embedding-config", str(self.embedding)],
@@ -326,6 +330,23 @@ class Pair:
             ).call(operation["tool"], operation["arguments"])
             transcripts.expected(result, operation["expect"])
 
+    def replay(self, arguments, original):
+        env = dict(self.matrix.env, HIVE_CONTROL_PROTOCOL=str(self.seed_protocol))
+        command = self.latest.argv(*arguments)
+        require(json_command(command, env=env) == original, "Upgrade changed a replay receipt")
+        other = 2 if self.seed_protocol == 1 else 1
+        result = run_process(
+            command, env=dict(env, HIVE_CONTROL_PROTOCOL=str(other)),
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        require(result.returncode != 0, "Cross-protocol replay was admitted")
+        refusal = json.loads(result.stdout)
+        require(
+            refusal["error"]["code"] == "replay_unavailable"
+            and refusal["request_id"] == arguments[arguments.index("--request-id") + 1],
+            "Cross-protocol replay lost its refusal or request identity",
+        )
+
     def resume_agents(self, process):
         self.wait = lambda probe, name: wait_for(probe, name, process)
         self.wait(
@@ -335,11 +356,8 @@ class Pair:
             ),
             "upgraded agent visibility",
         )
-        self.corpus.verify(self.latest, self.wait, self.state)
-        require(
-            self.latest(*self.evidence_args) == self.evidence,
-            "Upgrade lost collector request deduplication",
-        )
+        self.corpus.verify(self.latest, self.wait, self.state, self.replay)
+        self.replay(self.evidence_args, self.evidence)
         self.wait(
             lambda: self.latest("collectors", "status")["collectors"][0]["pending"] == 0,
             "upgraded outbox drain",

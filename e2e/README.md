@@ -314,6 +314,10 @@ python3 e2e/run.py live all-to-one --live --children 10
 # Fifty Codex/Claude pairs, up to thirty minutes, with resident memory sampling.
 python3 e2e/run.py live pairs --live --pairs 50 --providers mixed
 
+# Four Gemini agents, two independent ping/pong pairs on one isolated subscription.
+python3 e2e/run.py live pairs --live --providers antigravity --pairs 2 \
+  --state-dir /absolute/private/gemini-test-state
+
 # Select Claude explicitly for a small pair or all-to-one check.
 python3 e2e/run.py live pairs --live --providers claude
 python3 e2e/run.py live all-to-one --live --provider claude
@@ -326,6 +330,14 @@ Both accept `--binary`, `--state-dir`, `--output-dir` and `--timeout` in seconds
 The output directory must be new. The one-pair and all-to-one work limits are at
 most ten minutes; larger pairs allow at most thirty minutes. Bounded teardown
 can take another ninety seconds plus the daemon's shutdown grace.
+
+The Gemini run requires an authenticated `antigravity-main` profile in that test
+state and the official `agy` on PATH. It first spends one scratch prompt on the
+hosted-tools check in the owned daemon, then starts the selected number of pairs
+on `gemini-4-hydrogen`. Effort defaults to low. Set `--gemini-effort high` to use
+high effort for both the scratch check and the pairs. The scratch check creates no Hive agent.
+Each ping spawns one pong, waits for its reply, terminates its child and completes.
+The verifier checks the sender, recipient and turn for each message.
 
 Pairs record startup, resident hold, exchange, shutdown and verification timings,
 and process-tree RSS on both platforms. macOS also records native physical

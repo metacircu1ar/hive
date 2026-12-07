@@ -50,7 +50,20 @@ pub(super) fn execution_backend(
     branch: Option<&Intent>,
     steering: Option<super::super::steering_canary::Candidate>,
 ) -> Result<Backend> {
-    let backend = if agent.profile.provider == Provider::Claude {
+    agent.profile.require_auth_method()?;
+    let backend = if agent.profile.provider == Provider::Antigravity {
+        if branch.is_some() {
+            return Err(Provider::acp_unverified());
+        }
+        Backend::Antigravity(Arc::new(
+            crate::runtime::provider::antigravity::Config::from_agent(
+                core,
+                agent,
+                &selection,
+                session::identity(agent),
+            )?,
+        ))
+    } else if agent.profile.provider == Provider::Claude {
         Backend::Claude(Arc::new(SessionConfig {
             tool_catalog: agent.tool_catalog,
             comb_reviewer: agent.comb.as_ref().map(|b| b.reviewer),

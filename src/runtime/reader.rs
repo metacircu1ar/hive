@@ -341,7 +341,15 @@ impl Reader {
             if self.shutdown.load(Ordering::Relaxed) || self.sender.is_closed() {
                 return Err(stopping());
             }
-            let ping = self.published.ping();
+            let mut ping = self.published.ping();
+            if args.control_protocol == Some(1) {
+                ping.agent_catalog = 1;
+                ping.provider_selection.antigravity = None;
+                ping.provider_compatibility = &crate::provider_support::REGISTRIES[..2];
+                ping.capabilities
+                    .providers
+                    .retain(|item| item.provider != "antigravity");
+            }
             let counts = *self.published.reader_stats.lock_or_panic();
             let value = api::Response::from(ReaderPing {
                 ping,
@@ -433,12 +441,26 @@ impl ControlJob {
             if let Some(owner) = &self.owner {
                 owner.check_read(queries)?;
             }
-            read_api::dispatch(
+            let caller = self.owner.as_ref().unwrap_or(&super::caller::Caller::Human);
+            let protocol = if let Some(id) = caller.agent_id() {
+                Some(queries.agent_catalog(id)?.number())
+            } else {
+                self.args.control_protocol
+            };
+            if protocol == Some(1) {
+                super::legacy::request(queries, &published.config, caller, &self.args.request)?;
+            }
+            let reply = read_api::dispatch(
                 queries,
                 &self.args.request,
                 published.verification.as_ref(),
                 &published.config,
-            )
+            )?
+            .for_v1((protocol == Some(1)).then(|| super::legacy::View::for_caller(caller)))?;
+            if protocol == Some(1) {
+                super::legacy::page(queries, &reply)?;
+            }
+            Ok(reply)
         };
         let result = if matches!(self.args.request, api::Request::Ping) {
             Ok(api::Response::from(published.ping()))

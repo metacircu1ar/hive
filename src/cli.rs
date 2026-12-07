@@ -161,6 +161,9 @@ struct Cli {
     #[arg(long, global = true, default_value = "claude")]
     /// Provider for the same commands as --codex-bin, plus verify-steering.
     claude_bin: OsString,
+    #[arg(long, global = true, default_value = "agy")]
+    /// Operator-installed Antigravity CLI.
+    agy_bin: OsString,
     #[arg(
         long,
         global = true,
@@ -262,6 +265,8 @@ enum Command {
         /// Reasoning effort supported by the selected model.
         effort: String,
     },
+    /// Verify an Antigravity capability in the actual daemon.
+    VerifyAntigravity(crate::runtime::antigravity_canary::Args),
     /// Run and control the background controller.
     Daemon {
         #[command(subcommand)]
@@ -435,7 +440,7 @@ fn stalled_cursor(raw: &str) -> std::result::Result<api::StalledCursor, &'static
 enum AgentOptionsCommand {
     /// List supported keys, scopes, defaults, mappings and owned refusals.
     Catalog {
-        /// Limit the catalog to codex or claude; omit to list both providers.
+        /// Limit the catalog to codex, claude or antigravity; omit to list all providers.
         #[arg(long, value_enum)]
         provider: Option<crate::config::Provider>,
         /// Filter recorded model-specific capabilities by a provider model token.

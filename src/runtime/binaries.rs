@@ -13,12 +13,24 @@ use std::{
 pub(crate) struct ProviderSelection {
     pub codex: String,
     pub claude: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "selection_digest"
+    )]
+    pub antigravity: Option<String>,
+}
+fn selection_digest<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    <String as serde::Deserialize>::deserialize(d).map(Some)
 }
 
 #[derive(Clone)]
 pub(crate) struct Binaries {
     pub codex: OsString,
     pub claude: OsString,
+    pub agy: OsString,
 }
 
 impl Binaries {
@@ -26,19 +38,23 @@ impl Binaries {
         match provider {
             Provider::Codex => process::runtime_codex_executable(&self.codex),
             Provider::Claude => process::executable(&self.claude),
+            Provider::Antigravity => process::executable(&self.agy),
         }
     }
     pub(super) fn resolved(&self) -> ResolvedBinaries {
         let codex = self.resolve(Provider::Codex);
         let claude = self.resolve(Provider::Claude);
+        let agy = self.resolve(Provider::Antigravity);
         let selection = ProviderSelection {
             codex: fingerprint(&self.codex, &codex),
             claude: fingerprint(&self.claude, &claude),
+            antigravity: Some(fingerprint(&self.agy, &agy)),
         };
         ResolvedBinaries {
             selection,
             codex,
             claude,
+            agy,
         }
     }
     pub fn selection(&self) -> ProviderSelection {
@@ -48,6 +64,7 @@ impl Binaries {
         process::executable(match provider {
             Provider::Codex => &self.codex,
             Provider::Claude => &self.claude,
+            Provider::Antigravity => &self.agy,
         })
     }
 }
@@ -57,12 +74,14 @@ pub(super) struct ResolvedBinaries {
     pub selection: ProviderSelection,
     codex: Result<PathBuf>,
     claude: Result<PathBuf>,
+    agy: Result<PathBuf>,
 }
 impl ResolvedBinaries {
     pub fn resolve(&self, provider: Provider) -> Result<PathBuf> {
         match provider {
             Provider::Codex => &self.codex,
             Provider::Claude => &self.claude,
+            Provider::Antigravity => &self.agy,
         }
         .clone()
     }
@@ -73,6 +92,7 @@ impl Default for Binaries {
         Self {
             codex: "codex".into(),
             claude: "claude".into(),
+            agy: "agy".into(),
         }
     }
 }

@@ -13,6 +13,7 @@ fn registered() -> (tempfile::TempDir, State, crate::state::Binding) {
         method: Method::Subscription,
         api_key_env: None,
         api_key_file: None,
+        adc: None,
     };
     let binding = state.register("main", &profile).unwrap();
     (tmp, state, binding)

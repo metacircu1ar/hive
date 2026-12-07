@@ -38,7 +38,7 @@ pub(crate) enum WriterObservation {
 }
 #[derive(Serialize)]
 pub(crate) struct Capabilities {
-    pub providers: [ProviderCapabilities; 2],
+    pub providers: Vec<ProviderCapabilities>,
     pub approvals: &'static str,
 }
 #[derive(Serialize)]
@@ -59,6 +59,7 @@ pub(crate) struct ProviderCapabilities {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SteeringPolicy {
     NativeProbe,
+    Unavailable,
     VerifiedCanary,
 }
 #[derive(Serialize)]

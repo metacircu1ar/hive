@@ -7,6 +7,7 @@ mod comb;
 mod corpus_support;
 mod frames;
 mod models;
+mod native_permission;
 mod native_usage;
 mod startup;
 mod turn_loop;
@@ -24,7 +25,7 @@ use crate::runtime::provider::protocol::{
     ClientMethod, IncomingFrame, Model, ParamsRef, Response, ServerMethod, outgoing,
 };
 use crate::runtime::{
-    api::{Input, RequestEnvelope, validate_tool},
+    api::{Input, RequestEnvelope, validate_catalog_tool},
     domain::{Agent, AgentState, Control, EventKind, MessageState, OptionsSelection},
     provider::Session,
     response,
@@ -124,6 +125,7 @@ struct SessionLoop<'a> {
     interrupt_sent: bool,
     admission: Option<Admission>,
     active: Option<ActiveTurn>,
+    native_permission: Option<native_permission::Pending>,
     pending_steering: Vec<steering::Pending>,
     #[cfg(feature = "comb")]
     pending_comb: Vec<comb::Pending>,
