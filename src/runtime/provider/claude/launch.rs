@@ -163,7 +163,7 @@ impl SessionConfig {
                 .canonicalize()
                 .map_err(Error::state_io_from)?
                 .components()
-                .any(|part| protected(part.as_os_str()))
+                .any(|part| protected(part.as_os_str(), &[]))
         {
             return Err(Error::invalid_path(
                 "Claude workspace cannot be inside protected metadata.",
@@ -308,7 +308,7 @@ impl SessionConfig {
         let mut deny = vec![guard.protected_directory(), launcher_root];
         literal_path(&self.cwd)?;
         deny.extend(PROTECTED.iter().map(|name| self.cwd.join(name)));
-        for path in protected_roots(&self.cwd).map_err(Error::state_io_from)? {
+        for path in protected_roots(&self.cwd, &[]).map_err(Error::state_io_from)? {
             literal_path(&path)?;
             deny.push(path);
         }
@@ -340,56 +340,66 @@ impl SessionConfig {
         if self.sandbox == Sandbox::ReadOnly || path.starts_with('~') {
             return Ok(false);
         }
-        let path = Path::new(path);
-        if !path.is_absolute() || path.components().any(|c| matches!(c, Component::ParentDir)) {
-            return Ok(false);
-        }
-        let cwd = self.cwd.canonicalize()?;
-        let protected_roots = protected_roots(&cwd)?;
-        let Ok(relative) = path.strip_prefix(&cwd) else {
-            return Ok(false);
-        };
-        if protected_roots.iter().any(|root| path.starts_with(root)) {
-            return Ok(false);
-        }
-        if relative
-            .components()
-            .any(|part| protected(part.as_os_str()))
-        {
-            return Ok(false);
-        }
-        // Each prefix must pass symlink and canonical-root checks before the next.
-        let mut walked = PathBuf::new();
-        for component in path.components() {
-            walked.push(component.as_os_str());
-            match fs::symlink_metadata(&walked) {
-                Ok(meta) if meta.file_type().is_symlink() => return Ok(false),
-                Ok(_) => {
-                    let canonical = walked.canonicalize()?;
-                    if canonical.file_name().is_some_and(protected)
-                        || protected_roots
-                            .iter()
-                            .any(|root| canonical.starts_with(root))
-                    {
-                        return Ok(false);
-                    }
-                }
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(path != cwd)
+        workspace_file(&self.cwd, path, &[])
     }
+}
+
+pub(in crate::runtime::provider) fn workspace_file(
+    cwd: &Path,
+    path: &str,
+    additional: &[&str],
+) -> io::Result<bool> {
+    let path = Path::new(path);
+    if !path.is_absolute() || path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Ok(false);
+    }
+    let cwd = cwd.canonicalize()?;
+    let protected_roots = protected_roots(&cwd, additional)?;
+    let Ok(relative) = path.strip_prefix(&cwd) else {
+        return Ok(false);
+    };
+    if protected_roots.iter().any(|root| path.starts_with(root)) {
+        return Ok(false);
+    }
+    if relative
+        .components()
+        .any(|part| protected(part.as_os_str(), additional))
+    {
+        return Ok(false);
+    }
+    // Each prefix must pass symlink and canonical-root checks before the next.
+    let mut walked = PathBuf::new();
+    for component in path.components() {
+        walked.push(component.as_os_str());
+        match fs::symlink_metadata(&walked) {
+            Ok(meta) if meta.file_type().is_symlink() => return Ok(false),
+            Ok(_) => {
+                let canonical = walked.canonicalize()?;
+                if canonical
+                    .file_name()
+                    .is_some_and(|name| protected(name, additional))
+                    || protected_roots
+                        .iter()
+                        .any(|root| canonical.starts_with(root))
+                {
+                    return Ok(false);
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(path != cwd)
 }
 // Bash protects launch-time workspace-top-level metadata and its symlink targets.
 // File tools additionally check every component and recheck these roots on each
 // admission; this enumeration cannot protect newly created nested repositories.
-fn protected_roots(cwd: &Path) -> io::Result<Vec<PathBuf>> {
+fn protected_roots(cwd: &Path, additional: &[&str]) -> io::Result<Vec<PathBuf>> {
     // Keep directory errors and canonicalization in filesystem observation order.
     fs::read_dir(cwd)?
         .map(|entry| {
             let entry = entry?;
-            if protected(&entry.file_name()) {
+            if protected(&entry.file_name(), additional) {
                 Ok(Some([entry.path(), entry.path().canonicalize()?]))
             } else {
                 Ok(None)
@@ -416,7 +426,7 @@ fn literal_path(path: &Path) -> Result<()> {
     }
     Ok(())
 }
-fn protected(name: &OsStr) -> bool {
+pub(in crate::runtime::provider) fn protected(name: &OsStr, additional: &[&str]) -> bool {
     name.to_str().is_some_and(|name| {
         let folded = name.chars().fold(String::new(), |mut folded, c| {
             if let Some((_, ascii)) = ALIASES.iter().find(|(alias, _)| *alias == c) {
@@ -426,7 +436,7 @@ fn protected(name: &OsStr) -> bool {
             }
             folded
         });
-        PROTECTED.contains(&folded.as_str())
+        PROTECTED.contains(&folded.as_str()) || additional.contains(&folded.as_str())
     })
 }
 // Unicode 17 default full case folding: these are the only non-ASCII folds
@@ -457,7 +467,7 @@ fn protected_patterns(name: &str) -> Vec<String> {
         .collect()
 }
 
-const PROTECTED: &[&str] = &[
+pub(in crate::runtime::provider) const PROTECTED: &[&str] = &[
     ".git",
     ".claude",
     ".codex",

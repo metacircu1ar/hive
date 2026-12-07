@@ -5,7 +5,7 @@ use std::process::Command;
 
 pub(in crate::runtime::provider) struct PreparedLaunch {
     pub(super) config: Arc<Config>,
-    pub(super) binary: PathBuf,
+    pub(super) bridge: Bridge,
     pub(super) hook: Bridge,
     pub(super) native_workspace: PathBuf,
 }
@@ -22,10 +22,18 @@ impl PreparedLaunch {
             Arc::make_mut(config).workspace_read = reads;
         }
         let binary = launcher.executable()?;
-        let native_workspace = cmd
+        let protected = launcher.protected_root()?;
+        let bridge = Bridge::new(binary.clone(), &protected)?;
+        let mut hook = Bridge::new(binary, &protected)?;
+        let private_read_workspace = cmd
             .get_current_dir()
             .ok_or_else(super::super::error::protocol)?
             .join("acp-workspace");
+        let native_workspace = if config.sandbox() == crate::config::Sandbox::ReadOnly {
+            private_read_workspace
+        } else {
+            hook.private_workspace().to_owned()
+        };
         crate::state::directory(&native_workspace)?;
         if std::fs::read_dir(&native_workspace)
             .map_err(Error::state_io_from)?
@@ -36,11 +44,19 @@ impl PreparedLaunch {
         {
             return Err(crate::state::unsafe_state());
         }
-        let mut hook = Bridge::new(binary.clone(), 0)?;
+        if let Some(settings) = config.workspace_settings(&[
+            &protected,
+            &native_workspace,
+            hook.socket_directory(),
+            bridge.socket_directory(),
+        ])? {
+            // This is a top-level agy option. After "acp" the native CLI rejects it.
+            cmd.arg("--settings").arg(settings.to_string());
+        }
         hook.configure_hook(cmd);
         Ok(Self {
             config: config.clone(),
-            binary,
+            bridge,
             hook,
             native_workspace,
         })

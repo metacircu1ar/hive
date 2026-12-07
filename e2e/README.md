@@ -481,3 +481,10 @@ process and retains all101sessions, separately from the shipping16-session defau
 It samples RSS and CPU with process identities; shared pages and missed peaks remain
 measurement limitations. The offline verifier checks saved protocol/file/memory
 evidence; it neither clears admission nor proves cleanup of a currently running task.
+
+### Gemini workspace edits
+
+`python3 e2e/run.py live gemini-edit --live --state-dir STATE` uses one existing
+`antigravity-main` subscription. It verifies hosted tools, starts one
+workspace-write agent in a scratch Git repository and checks the edited factorial
+function independently. The default selection is Gemini 4 Hydrogen at low effort. Use `--effort high` to select high effort.

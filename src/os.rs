@@ -19,7 +19,7 @@ mod inherited_fds;
 #[cfg(target_os = "macos")]
 pub(crate) mod keychain;
 mod peer;
-pub(crate) use peer::acp_peer;
+pub(crate) use peer::{acp_peer, peer_pid};
 mod process;
 #[cfg(target_os = "linux")]
 mod reaper;

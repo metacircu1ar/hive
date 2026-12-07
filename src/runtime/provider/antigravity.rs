@@ -5,6 +5,7 @@ mod human;
 mod launch;
 mod policy;
 mod prompt;
+mod workspace;
 
 use crate::{
     config::{Method as AuthMethod, Provider},
@@ -41,6 +42,7 @@ struct Turn {
     text: String,
 }
 struct GrantedTool {
+    file_digest: Option<String>,
     name: String,
     call: String,
 }
@@ -86,15 +88,16 @@ impl Codec {
         prepared: PreparedLaunch,
         native: Transport,
         provider: u32,
-    ) -> Result<Self> {
+    ) -> Self {
         let PreparedLaunch {
             config,
-            binary,
+            mut bridge,
             mut hook,
             native_workspace,
         } = prepared;
         hook.bind(provider);
-        Ok(Self {
+        bridge.bind(provider);
+        Self {
             native_workspace,
             hook,
             hook_allow: None,
@@ -106,7 +109,7 @@ impl Codec {
             in_flight_answer: None,
             config,
             native,
-            bridge: Bridge::new(binary, provider)?,
+            bridge,
             catalog: None,
             session: None,
             turn: None,
@@ -119,7 +122,7 @@ impl Codec {
             frames: VecDeque::new(),
             unresolved_open: false,
             sealed: false,
-        })
+        }
     }
     pub(crate) fn authenticate(&mut self, method: AuthMethod, _home: &Path) -> Result<()> {
         if method != AuthMethod::Subscription || self.authenticated() {
@@ -236,8 +239,13 @@ impl Codec {
         // agy discovers and runs project hooks from its ACP cwd even with default
         // customizations disabled. Give it the logical path as data for Hive requests.
         let logical_workspace = base.cwd.to_str().ok_or_else(invalid)?;
+        let project_tools = if self.config.sandbox() == crate::config::Sandbox::ReadOnly {
+            ""
+        } else {
+            "\nUse read_file, write_file and edit_file with absolute project paths."
+        };
         let instructions = format!(
-            "{}\n\nUse this Hive workspace for project paths, attachments and child agents. Its absolute path is {}.",
+            "{}{project_tools}\n\nUse this Hive workspace for project paths, attachments and child agents. Its absolute path is {}.",
             base.developer_instructions,
             Value::from(logical_workspace)
         );

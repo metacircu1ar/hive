@@ -66,7 +66,7 @@ fn parent_group(pid: u32) -> io::Result<ParentGroup> {
     }
 }
 #[cfg(target_os = "macos")]
-fn peer_pid(stream: &UnixStream) -> io::Result<u32> {
+pub(crate) fn peer_pid(stream: &UnixStream) -> io::Result<u32> {
     let (mut uid, mut gid) = (0, 0);
     // SAFETY: getpeereid writes only the initialized uid/gid output variables.
     if unsafe { libc::getpeereid(stream.as_raw_fd(), &raw mut uid, &raw mut gid) } != 0 {
@@ -97,7 +97,7 @@ fn peer_pid(stream: &UnixStream) -> io::Result<u32> {
 }
 
 #[cfg(target_os = "linux")]
-fn peer_pid(stream: &UnixStream) -> io::Result<u32> {
+pub(crate) fn peer_pid(stream: &UnixStream) -> io::Result<u32> {
     if pids(process_id())? != [process_id()] {
         return Err(invalid());
     }

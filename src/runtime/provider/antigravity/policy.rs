@@ -62,13 +62,9 @@ impl Config {
         install_owned(&hooks_path, &bytes)?;
         // agy resolves frontmatter tools against its built-in registry. The execution's
         // scoped MCP tools are advertised separately by the session/new bridge.
-        let native_tools = if self.workspace_read {
-            r#"["read_file"]"#
-        } else {
-            "[]"
-        };
+        let (native_tools, command_policy) = self.native_tools();
         let policy = format!(
-            "mainAgent: true\nsubagent: false\nexcludeDefaultComponents: true\ncommandExecutionPolicy: \"off\"\ntools: {native_tools}\ninheritMcp: false\nmcpServers: [{{\"name\":\"hive\"}}]"
+            "mainAgent: true\nsubagent: false\nexcludeDefaultComponents: true\ncommandExecutionPolicy: \"{command_policy}\"\ntools: {native_tools}\ninheritMcp: false\nmcpServers: [{{\"name\":\"hive\"}}]"
         );
         let key = format!("hive-{:x}", Sha256::digest(policy.as_bytes()));
         let definition = format!(
@@ -79,10 +75,12 @@ impl Config {
             "acp",
             "--disable-telemetry",
             "--include-default-customizations=false",
-            "--sandbox",
             "--agent",
             &key,
         ]);
+        if self.sandbox() != crate::config::Sandbox::FullAccess {
+            cmd.arg("--sandbox");
+        }
         Ok(())
     }
     pub(crate) fn from_agent(

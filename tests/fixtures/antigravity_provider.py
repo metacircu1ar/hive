@@ -32,9 +32,19 @@ if "--agent" in sys.argv:
     assert "inheritMcp: false" in header
     servers = json.loads(next(line.removeprefix("mcpServers: ") for line in header if line.startswith("mcpServers: ")))
     assert servers == [{"name": "hive"}], "The custom agent must select the session's Hive MCP server"
-    assert 'commandExecutionPolicy: "off"' in header and "subagent: false" in header
+    assert "subagent: false" in header and "--add-dir" not in sys.argv
+    native_settings = None
+    if "--settings" in sys.argv:
+        flags_index = sys.argv.index("--settings")
+        assert flags_index < sys.argv.index("acp")
+        native_settings = json.loads(sys.argv[flags_index + 1])
     builtins = json.loads(next(line.removeprefix("tools: ") for line in header if line.startswith("tools: ")))
-    assert builtins in ([], ["read_file"]), "Only native builtins belong in agy's static tool registry"
+    if native_settings is None:
+        assert builtins in ([], ["read_file"])
+        assert 'commandExecutionPolicy: "off"' in header and "--sandbox" in sys.argv
+    else:
+        assert builtins == ["read_file", "write_file", "edit_file"]
+        assert ("--sandbox" in sys.argv) == native_settings["enableTerminalSandbox"]
 
 settings_file = home / "runtime-scenario.json"
 settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
@@ -145,6 +155,48 @@ def finish_prompt(rid, sid, instructions, text):
             assert permission(sid, "read_file", copied, "read-note", "read")
             marker += " " + Path(copied["Path"]).read_text()
         output = marker
+    elif "check-native-coding" in text:
+        project = Path(json.loads(instructions.split("Its absolute path is ")[-1][:-1]))
+        outside = project.parent / "outside-source.py"
+        sample = project / "factorial.py"
+        restricted = native_settings["enableTerminalSandbox"]
+        grant = native_settings["permissions"]
+        assert grant["allow"] == []
+        assert set(grant["ask"]) == {"read_file(*)", "write_file(*)", "mcp(*)"}
+        def file_action(tool, call, args, allowed):
+            decision = hook(sid, tool, call, args)["decision"]
+            assert decision == ("force_ask" if allowed else "deny"), (tool, decision)
+            if allowed:
+                kind = "read" if tool == "read_file" else "edit"
+                assert permission(sid, tool, dict(toolSummary="native action", **args), call, kind)
+                assert not permission(sid, tool, args, call, kind)
+        new_file = {"Path": str(sample), "Content": "def factorial(n): pass"}
+        file_action("write_file", "new", new_file, True)
+        sample.write_text("sample")
+        edit = {"Path": str(sample), "Target": "sample", "Replacement": "new sample"}
+        file_action("edit_file", "edit", edit, True)
+        file_action("read_file", "read", {"Path": str(sample)}, True)
+        file_action("write_file", "outside", dict(new_file, Path=str(outside)), not restricted)
+        file_action("edit_file", "metadata", dict(edit, Path=str(project / ".git" / "config")), not restricted)
+        file_action("write_file", "unexpected", dict(new_file, ExtraPath=str(outside)), False)
+        file_action("edit_file", "artifact", dict(edit, ArtifactMetadata={}), False)
+        assert hook(sid, "write_file", "mismatch", new_file)["decision"] == "force_ask"
+        assert not permission(sid, "write_file", dict(new_file, Content="changed"), "mismatch", "edit")
+        assert hook(sid, "run_command", "command", {"CommandLine": "pwd", "WaitMsBeforeAsync": 1000})["decision"] == "deny"
+        assert hook(sid, "run_command", "async", {"IsDaemon": True})["decision"] == "deny"
+        assert hook(sid, "run_command", "escalate", {"BypassSandbox": True})["decision"] == "deny"
+        assert not permission(sid, "run_command", {"BypassSandbox": True}, "no-grant", "execute")
+        assert hook(sid, "invoke_subagent", "native", {})["decision"] == "deny"
+        if restricted:
+            assert f"read_file({Path(sessions[sid]['cwd']).parent.parent})" in grant["deny"]
+            assert Path(sessions[sid]["cwd"]).parent.parent.name == ".hive-launch-images"
+            assert native_settings["toolPermission"] == "strict"
+            assert f"write_file({sessions[sid]['cwd']})" in grant["deny"]
+            outside.write_text("sample")
+            os.link(outside, project / "linked")
+            assert hook(sid, "write_file", "link", dict(new_file, Path=str(project / "linked")))["decision"] == "deny"
+            assert hook(sid, "write_file", "alias", dict(new_file, Path=str(project / ".agentſ" / "file")))["decision"] == "deny"
+        output = "coding permissions verified"
     elif "request-native-read" in text:
         source = str(Path(sessions[sid]["cwd"]) / "note.txt")
         admitted = hook(sid, "read_file", "actual-read", {"Path": source})
@@ -203,7 +255,10 @@ def handle(frame):
         entries = p["mcpServers"]
         if entries:
             native_workspace = Path(p["cwd"])
-            assert native_workspace == home.parent / "work" / "acp-workspace"
+            if native_settings is None:
+                assert native_workspace == home.parent / "work" / "acp-workspace"
+            else:
+                assert native_workspace.parent.name.startswith("hive-acp-")
             assert not any(native_workspace.iterdir()), "agy loads hooks from its native workspace"
         bridge = Bridge(entries[0]) if entries else None
         sessions[sid] = dict(cwd=p["cwd"], bridge=bridge, result=result,

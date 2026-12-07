@@ -19,6 +19,7 @@ FILES = {
     "e2e/live/prepare.py",
     "e2e/scripts/run_conversation_controls.py",
     "e2e/scripts/run_factorial_demo.py",
+    "e2e/scripts/run_gemini_edit.py",
     "e2e/scripts/run_commit_review_demo.py",
     "e2e/scripts/commit_review_fixture.py",
     "e2e/scripts/run_shop_team.py",

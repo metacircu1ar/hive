@@ -738,12 +738,17 @@ If interrupted, finish the pending login with `auth login PROFILE`. An active
 credential user or unresolved process prevents rotation. Gemini credential repair
 and registering a second profile name remain unavailable.
 
-Choose the read-only sandbox explicitly at spawn or set `sandbox: read-only` on the role.
+Choose the sandbox at spawn or set it on the role. With `workspace-write`, an agent
+can read, create and edit ordinary files in its workspace. Hive protects project
+metadata such as `.git` and `.agents`. With `full-access`, file tools can also
+reach paths outside the workspace with the service user's permissions. Native shell
+commands are unavailable in all three modes. To run tests on an edit, run the
+checker in your terminal or delegate it to an agent with shell access.
+With `read-only`, use the separate `workspace-read` check for snapshot reads.
 Supported operations include Hive messaging and delegation, interrupt, redirect
 and resuming the original native session when the provider supports it. A failed
-resume leaves the original conversation identity intact. Native workspace reads
-also require the separate read check and a human decision for each request.
-Hive refuses shell execution, native subagents, workspace-write/full-access,
+resume leaves the original conversation identity intact. In read-only mode, each native file read requires a human decision.
+Hive refuses native subagents,
 custom MCP servers, native image input, paid fallback and login groups for this
 provider. File attachments use references. API-key and Application Default
 Credentials (ADC) profiles cannot run Gemini agents.

@@ -154,6 +154,8 @@
     "Message must contain 1 to 65536 bytes."
   ],
   "invalid_cwd": [
+    "Agent workspace is inside protected project metadata.",
+    "Agent workspace overlaps private Hive files.",
     "Agent working directory must be an existing absolute directory."
   ],
   "invalid_executable": [
@@ -165,6 +167,7 @@
     "The --browser option applies only to Codex profiles."
   ],
   "invalid_path": [
+    "Antigravity sandbox paths must be literal absolute UTF-8 paths.",
     "Claude sandbox paths cannot contain glob metacharacters.",
     "Claude sandbox paths must be valid UTF-8.",
     "Claude workspace cannot be inside protected metadata.",

@@ -87,7 +87,7 @@ impl Rpc {
                 prepared,
                 transport,
                 rpc.pid(),
-            )?));
+            )));
         }
         Ok(rpc)
     }

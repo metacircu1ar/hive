@@ -272,3 +272,26 @@ fn wire_fork_and_private_credentials_are_insufficient_to_enable_capabilities() {
     }
     h.shutdown();
 }
+
+#[test]
+fn native_coding_permissions_follow_the_spawn_sandbox() {
+    let mut h = Harness::builder(Provider::Antigravity).build();
+    let project = h.tmp.path().join("project");
+    fs::create_dir(&project).unwrap();
+    h.start();
+    assert_eq!(verify(&h, "hosted-tools")["verified"], true);
+    for mode in ["workspace-write", "full-access"] {
+        let result = h.spawned(json!({"op":"spawn","role":"gemini","cwd":project,"sandbox":mode,"body":"check-native-coding"}));
+        let agent = h.wait(&result.agent_id, |a| {
+            a.state == "idle" || a.state == "failed"
+        });
+        assert_eq!(
+            agent.state,
+            "idle",
+            "{mode}: {:?}, mock trace {}",
+            agent.error,
+            fs::read_to_string(h.tmp.path().join("mock-acp-failure")).unwrap_or_default()
+        );
+    }
+    h.shutdown();
+}

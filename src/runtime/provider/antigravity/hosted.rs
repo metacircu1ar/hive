@@ -33,7 +33,23 @@ impl Codec {
                 .turn
                 .as_ref()
                 .is_some_and(|t| t.session == session && t.interrupt.is_none());
-        if in_turn && name == "read_file" {
+        if in_turn && self.config.native_action(name, &msg["params"]) {
+            let digest = msg.pointer("/params/file_digest").and_then(Value::as_str);
+            if self.hook_allow.is_some() || self.permission.is_some() || self.active_call.is_some()
+            {
+                return self.hook.respond(id, json!("deny"));
+            }
+            let Some(digest) = digest.filter(|d| d.len() == 64) else {
+                return self.hook.respond(id, json!("deny"));
+            };
+            self.hook_allow = Some(GrantedTool {
+                name: name.to_owned(),
+                call: call.to_owned(),
+                file_digest: Some(digest.to_owned()),
+            });
+            return self.hook.respond(id, json!("force_ask"));
+        }
+        if in_turn && self.config.workspace_read && name == "read_file" {
             return self.prepare_read(
                 id,
                 call,
@@ -55,6 +71,7 @@ impl Codec {
             self.hook_allow = Some(GrantedTool {
                 name: name.to_owned(),
                 call: call.to_owned(),
+                file_digest: None,
             });
             "force_ask"
         } else {
@@ -67,7 +84,13 @@ impl Codec {
         key: PermissionKey,
         request: Permission,
     ) -> Result<()> {
-        if request.tool_call.name.as_deref() == Some("read_file") {
+        let name = request.tool_call.name.as_deref();
+        if self.config.sandbox() != crate::config::Sandbox::ReadOnly
+            && matches!(name, Some("read_file" | "write_file" | "edit_file"))
+        {
+            return self.native_file_permission(key, request);
+        }
+        if name == Some("read_file") {
             return self.hold_read(key, request);
         }
         let option = request.options.iter().filter(|o| o.kind == "allow_once");
@@ -105,6 +128,7 @@ impl Codec {
             self.native.answer(&key, Some(option))?;
             self.permission = Some((
                 GrantedTool {
+                    file_digest: None,
                     name: name.into(),
                     call: request.tool_call.id,
                 },
@@ -114,6 +138,27 @@ impl Codec {
             self.native.answer(&key, None)?;
         }
         Ok(())
+    }
+    fn native_file_permission(&mut self, key: PermissionKey, request: Permission) -> Result<()> {
+        let file = &request.tool_call;
+        let hook = self.hook_allow.take();
+        let permitted = file.name.as_deref().zip(hook.as_ref()).is_some_and(|(name, grant)| {
+            let kind = if name == "read_file" { "read" } else { "edit" };
+            grant.name == name && grant.call == file.id && grant.file_digest.is_some()
+                && file.kind.as_deref() == Some(kind)
+                && grant.file_digest == crate::process::acp::bridge_helper::file_digest(name, &file.raw_input)
+                && !self.sealed && self.permission.is_none() && self.active_call.is_none()
+                && self.turn.as_ref().is_some_and(|t| t.session == key.session && t.interrupt.is_none())
+                && self.config.native_action(name, &json!({
+                    "read_path":file.raw_input.get("Path"),
+                    "artifact":file.raw_input.get("ArtifactMetadata").is_some_and(|v|!v.is_null())
+                }))
+        });
+        let mut choices = request.options.iter().filter(|o| o.kind == "allow_once");
+        let once = choices
+            .next()
+            .filter(|_| permitted && choices.next().is_none());
+        self.native.answer(&key, once.map(|o| o.option_id.as_str()))
     }
     pub(super) fn service_bridge(&mut self) -> Result<()> {
         let Some(frame) = self.bridge.next()? else {

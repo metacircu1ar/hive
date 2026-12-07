@@ -42,7 +42,7 @@ def checked(parser, args, *, label, agents, models, cap):
 
 
 class Hosted:
-    def __init__(self, args, *, label, roles, runtime=None):
+    def __init__(self, args, *, label, roles, runtime=None, providers=("codex", "claude")):
         self.args, self.label, self.roles = args, label, roles
         self.output = args.output_dir.expanduser().resolve()
         create_directory(self.output, mode=0o700)
@@ -57,7 +57,7 @@ class Hosted:
             dict(
                 auth_profiles={
                     p + "-main": dict(provider=p, method="subscription")
-                    for p in ("codex", "claude")
+                    for p in providers
                 },
                 roles=roles,
                 runtime=runtime or {},

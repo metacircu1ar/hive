@@ -20,7 +20,8 @@ use uuid::Uuid;
 
 pub(in crate::runtime::provider) struct Bridge {
     workspace: PathBuf,
-    _directory: tempfile::TempDir,
+    directory: crate::launch::Scratch,
+    short_socket: Option<tempfile::TempDir>,
     socket: PathBuf,
     listener: UnixListener,
     binary: PathBuf,
@@ -61,30 +62,43 @@ impl Channel {
     }
 }
 impl Bridge {
-    pub fn new(binary: PathBuf, provider: u32) -> Result<Self> {
-        #[cfg(target_os = "macos")]
-        let tmp = std::path::PathBuf::from("/private/tmp");
-        #[cfg(not(target_os = "macos"))]
-        let tmp = std::env::temp_dir();
-        let directory = tempfile::Builder::new()
+    pub fn new(binary: PathBuf, root: &std::path::Path) -> Result<Self> {
+        // Project discovery and approval snapshots always stay below the private
+        // launcher root, which is outside shared temporary directories.
+        let mut builder = tempfile::Builder::new();
+        builder
             .permissions(std::fs::Permissions::from_mode(0o700))
-            .prefix("hive-acp-")
-            .tempdir_in(tmp)
-            .map_err(Error::state_io_from)?;
+            .prefix("hive-acp-");
+        let directory = crate::launch::Scratch::new(root)?;
         let workspace = directory.path().join("work");
         crate::state::directory(&workspace)?;
-        let socket = directory.path().join("mcp");
+        let preferred = directory.path().join("mcp");
+        // 103 pathname bytes fit sockaddr_un on both supported systems.
+        // Long home paths need a short socket only. Its peer must prove its PID.
+        let short_socket = if preferred.as_os_str().as_encoded_bytes().len() > 103 {
+            #[cfg(target_os = "macos")]
+            let temp = "/private/tmp";
+            #[cfg(not(target_os = "macos"))]
+            let temp = "/tmp";
+            Some(builder.tempdir_in(temp).map_err(Error::state_io_from)?)
+        } else {
+            None
+        };
+        let socket = short_socket
+            .as_ref()
+            .map_or(preferred, |d| d.path().join("mcp"));
         let listener = UnixListener::bind(&socket).map_err(Error::state_io_from)?;
         listener
             .set_nonblocking(true)
             .map_err(Error::state_io_from)?;
         Ok(Self {
             workspace,
-            _directory: directory,
+            directory,
+            short_socket,
             socket,
             listener,
             binary,
-            provider,
+            provider: 0,
             grant: Uuid::new_v4(),
             channel: None,
             admitted: false,
@@ -97,12 +111,18 @@ impl Bridge {
     }
     pub fn configure_hook(&mut self, cmd: &mut std::process::Command) {
         self.one_shot = true;
-        cmd.env(helper::HOOK_SOCKET, &self.socket)
+        cmd.env(helper::DAEMON_PID, std::process::id().to_string())
+            .env(helper::HOOK_SOCKET, &self.socket)
             .env(helper::HOOK_GRANT, self.grant.to_string())
             .env(helper::HOOK_BINARY, &self.binary);
     }
     pub fn close(&mut self) {
         self.closing = true;
+    }
+    pub fn socket_directory(&self) -> &std::path::Path {
+        self.short_socket
+            .as_ref()
+            .map_or(self.directory.path(), |s| s.path())
     }
     pub fn private_workspace(&self) -> &std::path::Path {
         &self.workspace
@@ -131,7 +151,7 @@ impl Bridge {
     }
     pub fn entry(&self) -> Value {
         json!({"name":"hive","command":self.binary,"args":[helper::ARG],"_meta":{"antigravity":{"forceAllToolsEager":true}},
-        "env":[{"name":helper::SOCKET,"value":self.socket},{"name":helper::GRANT,"value":self.grant.to_string()}]})
+        "env":[{"name":helper::DAEMON_PID,"value":std::process::id().to_string()},{"name":helper::SOCKET,"value":self.socket},{"name":helper::GRANT,"value":self.grant.to_string()}]})
     }
     fn accept_peer(&mut self) -> Result<()> {
         let (socket, _) = match self.listener.accept() {

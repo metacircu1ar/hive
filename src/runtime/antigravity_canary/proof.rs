@@ -129,13 +129,16 @@ pub(in crate::runtime) fn require(
     effort: &str,
     sandbox: crate::config::Sandbox,
 ) -> Result<bool> {
-    if sandbox != crate::config::Sandbox::ReadOnly {
-        return Err(Provider::acp_unverified());
-    }
     if !verified(state, generation, binary, model, effort, false)? {
         return Err(Provider::acp_unverified());
     }
-    verified(state, generation, binary, model, effort, true)
+    // Writable sessions use their configured native file tools. Snapshot read
+    // approvals are an independently verified feature of read-only sessions.
+    if sandbox == crate::config::Sandbox::ReadOnly {
+        verified(state, generation, binary, model, effort, true)
+    } else {
+        Ok(false)
+    }
 }
 #[expect(
     clippy::too_many_arguments,

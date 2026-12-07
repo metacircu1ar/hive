@@ -116,7 +116,7 @@ uses one subscription prompt. Keep the same daemon running for the spawn.
 ```sh
 hivectl verify-antigravity --auth gemini-main --capability hosted-tools --live --model gemini-4-hydrogen --effort low
 hivectl spawn --provider antigravity --auth gemini-main --model gemini-4-hydrogen \
-  --effort low --sandbox read-only --cwd "$PWD" --body "Reply READY."
+  --effort low --sandbox workspace-write --cwd "$PWD" --body "Create factorial.py with a factorial function."
 ```
 
 For unattended setup, use `--login skip` with explicit `--antigravity-model`

@@ -17,10 +17,12 @@ const NATIVE_EXEC_FAILED: &str = "Native provider exec failed.";
 mod cache;
 mod gate;
 mod image;
+mod scratch;
 mod shim;
 
 pub(crate) use cache::{LauncherCache, system_cache};
 pub(crate) use gate::{SpawnIo, spawn, spawn_with_terminal};
+pub(crate) use scratch::Scratch;
 pub(crate) use shim::dispatch;
 
 #[cfg(test)]

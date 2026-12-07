@@ -22,8 +22,8 @@ include the matching CLI reference; if this relative link is unavailable, locate
 in the Hive installation or use the explicit documentation path supplied by the
 operator.
 
-For Gemini through Antigravity, request `read-only` children with a verified
-model and effort. Use the supplied Hive tools for delegation and messages. Send
+For Gemini through Antigravity, select a verified model and effort. Use
+`workspace-write` for children that need to edit source files. Use the supplied Hive tools for delegation and messages. Send
 ordinary next-turn messages or explicitly redirect a running agent. The operator
 runs the live capability checks. A refusal requires their attention. See the
 [Antigravity reference](../../docs/cli-reference.md#google-antigravity-capabilities).

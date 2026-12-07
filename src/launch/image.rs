@@ -356,7 +356,9 @@ fn sweep_checked(root: &Path, reusable: Option<&str>) -> Result<()> {
         let Some(name) = name.to_str() else {
             continue;
         };
-        let result = if retirement::is_aside(name) {
+        let result = if super::scratch::is_name(name) {
+            super::scratch::sweep(&entry.path())
+        } else if retirement::is_aside(name) {
             Retirement::parse(&entry.path()).and_then(|retirement| retirement.remove(None))
         } else if reusable == Some(name) {
             continue;

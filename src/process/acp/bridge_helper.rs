@@ -11,6 +11,7 @@ use std::{
 pub(crate) const HOOK_SOCKET: &str = "HIVE_ACP_POLICY_SOCKET";
 pub(crate) const HOOK_GRANT: &str = "HIVE_ACP_POLICY_GRANT";
 pub(crate) const HOOK_BINARY: &str = "HIVE_ACP_POLICY_BINARY";
+pub(crate) const DAEMON_PID: &str = "HIVE_ACP_DAEMON_PID";
 const HOOK: &str = "__hive_acp_policy";
 pub(crate) const ARG: &str = "__hive_acp_mcp";
 pub(crate) const SOCKET: &str = "HIVE_ACP_BRIDGE_SOCKET";
@@ -55,12 +56,23 @@ fn read_line(reader: &mut impl BufRead) -> io::Result<Option<Vec<u8>>> {
     }
     Ok(Some(bytes))
 }
+fn daemon_socket(path: std::ffi::OsString) -> io::Result<UnixStream> {
+    let expected: u32 = env::var(DAEMON_PID)
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .ok_or(io::ErrorKind::InvalidInput)?;
+    let socket = UnixStream::connect(path)?;
+    if crate::os::peer_pid(&socket)? != expected {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(socket)
+}
 fn relay() -> io::Result<()> {
     let env_error = |_| io::Error::from(io::ErrorKind::InvalidInput);
     let path = env::var_os(SOCKET).ok_or(io::ErrorKind::InvalidInput)?;
     let grant = env::var(GRANT).map_err(env_error)?;
     let grant = uuid::Uuid::parse_str(&grant).map_err(|_| io::ErrorKind::InvalidInput)?;
-    let mut socket = UnixStream::connect(path)?;
+    let mut socket = daemon_socket(path)?;
     socket.set_write_timeout(Some(Duration::from_secs(10)))?;
     socket.set_read_timeout(Some(Duration::from_secs(120)))?;
     let mut replies = BufReader::new(socket.try_clone()?);
@@ -83,6 +95,37 @@ fn relay() -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+// The provider adds its display-only summary to some ACP requests. Every
+// operational argument, including the full edit, remains part of the receipt.
+pub(crate) fn file_digest(tool: &str, args: &Value) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let mut object = args.as_object()?.clone();
+    if object.remove("toolSummary").is_some_and(|v| !v.is_string()) {
+        return None;
+    }
+    let required: &[&str] = match tool {
+        "read_file" => &["Path"],
+        "write_file" => &["Path", "Content"],
+        "edit_file" => &["Path", "Target", "Replacement"],
+        _ => return None,
+    };
+    if !required
+        .iter()
+        .all(|key| object.get(*key).is_some_and(Value::is_string))
+        || !object.iter().all(|(key, v)| match (tool, key.as_str()) {
+            (_, k) if required.contains(&k) => true,
+            ("read_file", "StartLine" | "EndLine" | "ByteOffset") => v.is_u64(),
+            ("write_file", "Append" | "Overwrite") => v.is_boolean(),
+            ("write_file" | "edit_file", "ArtifactMetadata") => v.is_null(),
+            _ => false,
+        })
+    {
+        return None;
+    }
+    let encoded = serde_json::to_vec(&object).ok()?;
+    Some(format!("{:x}", Sha256::digest(encoded)))
 }
 
 fn policy() -> io::Result<Value> {
@@ -120,8 +163,7 @@ fn policy() -> io::Result<Value> {
     {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    let mut socket =
-        UnixStream::connect(env::var_os(HOOK_SOCKET).ok_or(io::ErrorKind::InvalidInput)?)?;
+    let mut socket = daemon_socket(env::var_os(HOOK_SOCKET).ok_or(io::ErrorKind::InvalidInput)?)?;
     socket.set_read_timeout(Some(Duration::from_secs(8)))?;
     socket.set_write_timeout(Some(Duration::from_secs(4)))?;
     let grant = env::var(HOOK_GRANT)
@@ -129,8 +171,17 @@ fn policy() -> io::Result<Value> {
         .and_then(|s| uuid::Uuid::parse_str(&s).ok())
         .ok_or(io::ErrorKind::InvalidInput)?;
     writeln!(socket, "{grant}")?;
+    let args = &hook.tool_call.args;
+    let file_tool = matches!(
+        hook.tool_call.name.as_str(),
+        "read_file" | "write_file" | "edit_file"
+    );
     let call = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"policy","params":{
-        "session":hook.conversation_id,"tool":hook.tool_call.name,"call":hook.tool_call.id, "read_path":(hook.tool_call.name=="read_file").then(||hook.tool_call.args.get("Path").and_then(Value::as_str)).flatten()}});
+        "session":hook.conversation_id,"tool":hook.tool_call.name,"call":hook.tool_call.id,
+        "read_path":file_tool.then(||args.get("Path").and_then(Value::as_str)).flatten(),
+        "file_digest": file_digest(&hook.tool_call.name, args),
+        "artifact": args.get("ArtifactMetadata").is_some_and(|a| !a.is_null())
+    }});
     writeln!(socket, "{call}")?;
     let reply = read_line(&mut BufReader::new(socket))?.ok_or(io::ErrorKind::UnexpectedEof)?;
     let crate::decode::StrictJson(v) = serde_json::from_slice(&reply)?;
