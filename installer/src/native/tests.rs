@@ -1,6 +1,27 @@
 use super::*;
 use hive_setup_support::runner::{Runner as _, SystemRunner};
-use std::{fs, io, path::PathBuf, time::Instant};
+use std::{cell::Cell, fs, io, path::PathBuf, process::Child, time::Instant};
+
+thread_local! {
+    static TIMED_MANAGER_READY: Cell<bool> = const { Cell::new(false) };
+}
+
+// The timeout tests cleanup of a running manager. Start its clock only after
+// the shell has installed its signal traps and published its PID.
+fn spawn_timed_manager(command: &mut Command) -> io::Result<Child> {
+    let pid_file = PathBuf::from(std::env::var_os("HIVE_MANAGER_PID").unwrap());
+    let child = command.spawn()?;
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(5) {
+        if fs::read_to_string(&pid_file).is_ok_and(|s| s.parse::<u32>().is_ok_and(|pid| pid > 0)) {
+            TIMED_MANAGER_READY.set(true);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // Even if setup failed, return the child to its owner for bounded cleanup.
+    Ok(child)
+}
 
 #[test]
 #[ignore = "Isolated native manager/maintenance signal-policy fixture"]
@@ -39,16 +60,20 @@ fn native_owner_child() {
     let mode = std::env::var("HIVE_MANAGER_MODE").unwrap();
     let result = if mode == "progress" {
         progress(binary, &args)
-    } else {
-        capture(
+    } else if mode == "timeout" {
+        let result = execute(
             binary,
             &args,
-            if mode == "timeout" {
-                Duration::from_millis(250)
-            } else {
-                Duration::from_secs(20)
-            },
-        )
+            Some(Duration::from_millis(250)),
+            spawn_timed_manager,
+        );
+        assert!(
+            TIMED_MANAGER_READY.get(),
+            "nested manager did not become ready"
+        );
+        result
+    } else {
+        capture(binary, &args, Duration::from_secs(20))
     };
     assert_eq!(
         result
@@ -75,6 +100,10 @@ fn native_owner_child() {
 fn nested_manager_owner_child() {
     let root = PathBuf::from(std::env::var_os("HIVE_MANAGER_ROOT").unwrap());
     fs::write(root.join("owner-pid"), std::process::id().to_string()).unwrap();
+    if std::env::var("HIVE_MANAGER_MODE").unwrap() == "timeout" {
+        // Cold startup can outlast the timeout for an already running manager.
+        std::thread::sleep(Duration::from_millis(300));
+    }
     let args = [
         "-c".into(),
         "trap '' INT TERM HUP; printf %s $$ > \"$HIVE_MANAGER_PID\"; sleep 30".into(),
@@ -127,12 +156,13 @@ fn check_owner(policy: &str, mode: &str) {
     } else {
         assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Interrupted);
     }
+    let receipt = |name: &str| {
+        fs::read(root.path().join(name))
+            .unwrap_or_else(|error| panic!("{policy}/{mode}: {name}: {error}"))
+    };
+    assert_eq!(receipt("done"), b"owned child reaped");
     assert_eq!(
-        fs::read(root.path().join("done")).unwrap(),
-        b"owned child reaped"
-    );
-    assert_eq!(
-        fs::read(root.path().join("inner-retired")).unwrap(),
+        receipt("inner-retired"),
         b"manager reaped before owner exit"
     );
     for file in [pid_file, root.path().join("owner-pid")] {
