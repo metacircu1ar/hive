@@ -110,7 +110,25 @@ jobs:
           case '${{ matrix.variant.package }}' in
             hive-install|hive-setup-support) test_runner="$HIVE_TEST_RUNNER" ;;
           esac
-          "$test_runner" cargo test --release --locked -p ${{ matrix.variant.package }} ${{ matrix.variant.flags }} --no-fail-fast -- --skip service::tests::embeddings::deadlines::adaptive:: --skip index::graph::tests::coverage::a_hundred_thousand_page_projection_keeps_filtered_and_strict_traversal_complete
+          args=(--skip service::tests::embeddings::deadlines::adaptive:: --skip index::graph::tests::coverage::a_hundred_thousand_page_projection_keeps_filtered_and_strict_traversal_complete)
+          isolated=()
+          case "$RUNNER_OS/${{ matrix.variant.package }}" in
+            Linux/hive-install)
+              # A successful full-image purge requires a stable process list.
+              isolated=(purge::images::tests::full_image_purge_removes_all_generations_and_retains_external_lock)
+              target=(--bin hive-install)
+              ;;
+            macOS/hive)
+              # A concurrently forked child can retain the image lock or a PTY master.
+              isolated=(launch::tests::a_reused_image_that_cannot_run_is_rejected os::tests::a_terminal_hangs_up_once_its_other_side_closes)
+              target=(--lib)
+              ;;
+          esac
+          for selector in "${isolated[@]}"; do args+=(--skip "$selector"); done
+          "$test_runner" cargo test --release --locked -p ${{ matrix.variant.package }} ${{ matrix.variant.flags }} --no-fail-fast -- "${args[@]}"
+          if (( ${#isolated[@]} )); then
+            "$test_runner" cargo test --release --locked -p ${{ matrix.variant.package }} ${{ matrix.variant.flags }} "${target[@]}" -- --exact --test-threads=1 "${isolated[@]}"
+          fi
       # Filesystem publication and the 100k graph must retain their deadlines
       # without competing with other tests' native processes and disk writes.
       - name: Comb deadline-sensitive checks (serial)
