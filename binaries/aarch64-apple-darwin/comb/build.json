@@ -1,7 +1,7 @@
 {
   "binaries": {
     "comb": {
-      "bytes": 20179328,
+      "bytes": 20165024,
       "cargo_features": [],
       "cargo_profile": {
         "debug_assertions": false,
@@ -20,12 +20,12 @@
         "required_glibc": null,
         "required_macos": "11.0.0"
       },
-      "product_version": "0.1.0",
-      "sha256": "d1b1a8a676d4cf5dd465d2156067e6f02f5e23b4c077d4b7a2f340ec2b7aa24f",
-      "version": "comb 0.1.0 (http)"
+      "product_version": "0.2.0",
+      "sha256": "43cb84b97143c15143a15c4c7a0b70560ee2253d2c6b6749f859c802d229b95f",
+      "version": "comb 0.2.0 (http)"
     }
   },
-  "build_seconds": 67.36851008300437,
+  "build_seconds": 82.96257266598695,
   "clean": false,
   "command": [
     "cargo",
@@ -2996,9 +2996,9 @@
   },
   "inputs": {
     "README.md": {
-      "bytes": 24233,
+      "bytes": 26627,
       "mode": 420,
-      "sha256": "af6d081db69947b809b560c4da8af3cad637ba57441abea6a21b366144773a80"
+      "sha256": "b8a3a5e49980f463b5a280583883af7f1ab0e62954b419cb90ad58c1a27d6ca7"
     },
     "comb/README.md": {
       "bytes": 77368,
@@ -3011,24 +3011,24 @@
       "sha256": "41caa38b91ddba8b3e683e9f9a901efc36a65fd36f0d459a6a15456a0fc8527c"
     },
     "docs/cli-reference.md": {
-      "bytes": 166894,
+      "bytes": 171492,
       "mode": 420,
-      "sha256": "d2cb2a4c01d2240d5cb8692ffdd94494510af94dbf7a875bea2a6f1a71cbaddc"
+      "sha256": "e419a7df9cf88137c3a4b015639061b2583a176e071a81aa08e1891460bc8e0c"
     },
     "docs/compatibility.md": {
-      "bytes": 10756,
+      "bytes": 11538,
       "mode": 420,
-      "sha256": "e839faece5fea1a635e9f9326955c420e49c1127b34381e513b86b8eb9da1b0f"
+      "sha256": "5ae7f8d7225836f6ba8093f5568c12b8676c81a7a7ed5fe2f7407ed70f1bf35d"
     },
     "docs/platforms-and-installation.md": {
-      "bytes": 12933,
+      "bytes": 13950,
       "mode": 420,
-      "sha256": "f6030627bd5af8341dd54ec2fa62ca09d2340fda39f071dda97bcc1b671bfc2d"
+      "sha256": "d59f6a8e3c16c703aaf84d188122f7218bacc7144c98ca6f37c45cc638d84130"
     },
     "docs/setup.md": {
-      "bytes": 33719,
+      "bytes": 37216,
       "mode": 420,
-      "sha256": "0b1bc4bffc6239f9cc2a80056bf0b0d0adc86aef6174c61515187ba1ba54e799"
+      "sha256": "831f9b8350d21e29b321dbda5b1147a2439522535d14304f1eda9340cfb76531"
     },
     "docs/terminal.md": {
       "bytes": 23269,
@@ -3078,12 +3078,12 @@
     "skills/comb-curator/SKILL.md": {
       "bytes": 7952,
       "mode": 420,
-      "sha256": "541020593404a82f0f1613e86f1341192d125b70f4a8b50ae7f2b762e478060d"
+      "sha256": "f8927a1442c24608164b6148c7ad92964b84c0a7601be022eb2be86dc886289f"
     },
     "skills/hive/SKILL.md": {
-      "bytes": 20344,
+      "bytes": 20754,
       "mode": 420,
-      "sha256": "6c350b3bb316b89abc06a68b032ac67bdb0bc0ea94e6fd139d5378b56d6d84fa"
+      "sha256": "4c72bd5c10204ba569164b2e2d30fd8efe4f436586b3dedbc39e1647292ba358"
     }
   },
   "notices_bytes": 3401027,
@@ -3092,9 +3092,9 @@
   "profile": "release",
   "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8",
   "source": {
-    "commit": "8876fc37d06b2ad0d56a9bd5f2593e4ced853f35",
+    "commit": "bb8648f32c8eaa9559c3690586f6eaf4de29a7a1",
     "dirty": false,
-    "tree_sha256": "aeab6902e7b72bb5f153f2054e7009c4e243705df13ad728ea857ef46ea48ca8"
+    "tree_sha256": "f57affff4ed4ccb8d4a7ddf722ef51f40552858199c467dd23f3d35899c2ad9e"
   },
   "target": "aarch64-apple-darwin"
 }
