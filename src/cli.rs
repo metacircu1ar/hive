@@ -139,7 +139,7 @@ const _: () = assert!(DAEMON_START_POLL.as_millis() < DAEMON_START_TIMEOUT.as_mi
 #[command(
     name = "hivectl",
     version = crate::runtime::features::VERSION,
-    about = "Run and coordinate persistent Codex and Claude agents"
+    about = "Run and coordinate a team of persistent coding agents"
 )]
 struct Cli {
     #[arg(skip)]
@@ -440,7 +440,7 @@ fn stalled_cursor(raw: &str) -> std::result::Result<api::StalledCursor, &'static
 enum AgentOptionsCommand {
     /// List supported keys, scopes, defaults, mappings and owned refusals.
     Catalog {
-        /// Limit the catalog to codex, claude or antigravity; omit to list all providers.
+        /// Limit the catalog to one provider. Omit to list all providers.
         #[arg(long, value_enum)]
         provider: Option<crate::config::Provider>,
         /// Filter recorded model-specific capabilities by a provider model token.

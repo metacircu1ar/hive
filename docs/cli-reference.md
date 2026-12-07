@@ -327,7 +327,7 @@ leading `-`. This includes aliases such as `sonnet[1m]` and provider-qualified n
 Effort accepts `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` or `ultra`.
 The provider's model catalogue must still list the requested model and effort.
 These syntax rules apply to provider settings in YAML and to CLI overrides,
-including setup's Codex/Claude options; setup's embedding model selector has its
+including setup's per-provider options; setup's embedding model selector has its
 own rules.
 
 Save YAML as the default config file or pass its path with `--config`. This example
@@ -359,7 +359,7 @@ A human spawn uses `independent`; `with_parent` requires an agent parent.
 
 | YAML field | Purpose |
 | --- | --- |
-| `auth_profiles` | Named profiles for `codex`, `claude` or `antigravity`. Codex/Claude accept `subscription` or `api_key`. Antigravity runtime accepts `subscription`. API profiles require exactly one of `api_key_env` or `api_key_file`; subscription profiles must set neither. |
+| `auth_profiles` | Named login profiles. See [supported agents](../README.md#supported-agents) for provider IDs and available authentication methods. API profiles require exactly one of `api_key_env` or `api_key_file`; subscription profiles must set neither. |
 | `auth_groups` | Named [login groups](#login-groups) of one provider: `mode: ordered\|balanced`, subscription `members` (optional `weight` 1–1000 in balanced groups) and an optional ordered API-key `paid_tail`. |
 | `default_provider` | Selects a provider when the request/role does not. |
 | `providers` | Per-provider `auth`, `model`, and `effort` defaults. |
@@ -1035,7 +1035,7 @@ and names an entry in the daemon's `roles` configuration.
 | `--body TEXT`, `--body-file FILE` | Initial task, supplied inline or as a UTF-8 file. Supply exactly one. |
 | `--attach PATH` | Attach a file; repeat up to ten times. Relative paths use the invoking directory. See [files and images](#files-and-images). |
 | `--cwd PATH` | Existing working directory; relative paths resolve against the invoking directory. Required for ordinary CLI spawns, inherited from the source for branches. |
-| `--provider codex\|claude\|antigravity` | Provider override; otherwise selected by the role/defaults. |
+| `--provider ID` | Override with a [supported provider ID](../README.md#supported-agents); otherwise selected by the role/defaults. |
 | `--auth NAME` | Subscription/API-key profile or same-provider fallback group. |
 | `--model MODEL`, `--effort E` | Shortcuts for the two typed catalog keys; validated together against the login catalog. |
 | `--preset NAME` | Select a configured role; mutually exclusive with the positional role. |
@@ -1065,7 +1065,7 @@ hivectl spawn implementor --cwd /absolute/path/to/repo \
 ```
 
 `read-only` and `workspace-write` are provider policies, not a cross-provider OS
-containment guarantee. Codex and Claude do not expose identical native tools.
+containment guarantee. The available native tools depend on the provider.
 
 `full-access` runs as your user without the provider's filesystem or network
 sandbox. It can edit any path your user can write, run Git writes, install packages, read all login
@@ -1838,7 +1838,7 @@ Every attachment adds an escaped reference block to the message. PNG, JPEG, GIF
 and WebP snapshots also become native image input for `next-turn` and `redirect`
 when eligible; magic bytes take precedence over the extension. PDFs, text and
 other files remain references for file tools. **Steering always carries references
-only**, on both providers; there is no native-image steering flag.
+only**.
 
 Native images must decode successfully, be at most 2,000 pixels on either side,
 and fit 4 MiB of base64-equivalent bytes each and 8 MiB per message. A conversation
@@ -2040,8 +2040,8 @@ session and last accepted selections, so a pending change is visible.
 
 | Key | Provider | Values | Scope |
 | --- | --- | --- | --- |
-| `model` | Both | Model token advertised by the login | Codex turn; Claude session |
-| `effort` | Both | Effort advertised by the selected model | Codex turn; Claude session |
+| `model` | All | Model token advertised by the login | Turn or session, as reported by `options catalog` |
+| `effort` | All | Effort advertised by the selected model | Turn or session, as reported by `options catalog` |
 | `thinking` | Claude | `on`, `off`, or integer token budget 1,024–31,000 on recorded supporting models | Session |
 | `codex.reasoning_summary` | Codex | `auto`, `concise`, `detailed`, `none` | Turn |
 | `codex.verbosity` | Codex | `low`, `medium`, `high` on recorded GPT-5 models | Session |

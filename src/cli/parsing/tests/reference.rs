@@ -103,6 +103,21 @@ const HIDDEN: &[guide::Hidden] = &[
 ];
 
 #[test]
+fn readme_lists_each_supported_agent_once() {
+    use crate::config::Provider;
+    use clap::ValueEnum;
+
+    let mut documented = guide::supported_provider_ids();
+    let mut supported: Vec<_> = Provider::value_variants()
+        .iter()
+        .map(|p| p.as_str())
+        .collect();
+    documented.sort_unstable();
+    supported.sort_unstable();
+    assert_eq!(documented, supported);
+}
+
+#[test]
 fn cli_reference_covers_commands_flags_values_and_tool_parameters() {
     let mut errors = guide::check(schema(false), ANCHORS, HIDDEN);
     errors.extend(guide::tool_rows::check());

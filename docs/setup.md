@@ -1,7 +1,7 @@
 # Set up Hive and Comb
 
-Hive runs Codex, Claude and Antigravity agents using isolated subscription logins. Comb is
-an optional local knowledge service. Setup connects the installed parts, signs
+Hive runs agents with isolated login profiles. See the [supported agents](../README.md#supported-agents)
+for provider IDs and authentication methods. Comb is an optional local knowledge service. Setup connects the installed parts, signs
 in, saves provider defaults and installs user login services. It does not require
 Python. The [platform guide](platforms-and-installation.md) lists supported builds
 and source-build requirements.
@@ -194,6 +194,8 @@ sh install.sh --from "$HIVE_RELEASE" --comb --yes -- \
 
 ### Hive setup flags
 
+For `antigravity`, install the provider CLI and any user skills yourself. Setup accepts the provider for agent selection, but refuses it for `--install-provider` and `--user-skills`.
+
 Boolean setup switches accept `true` or `false`, for example `--services=false`;
 spelling the switch without a value means `true`.
 
@@ -205,7 +207,7 @@ the installer. `--help` displays the command's options.
 | Flags | Meaning and example |
 | --- | --- |
 | `--answers FILE` | Strict answers file, as above. |
-| `--provider codex,claude` | Comma-separated providers selected from `codex`, `claude` and `antigravity`. |
+| `--provider IDS` | Comma-separated provider IDs from the [supported agents](../README.md#supported-agents). |
 | `--default-provider codex` | Default provider for spawns without a role/provider. |
 | `--login browser\|device\|skip` | Native login flow; device is Codex-only. Skip leaves authentication pending when unverified. |
 | `--codex-profile NAME`, `--claude-profile NAME`, `--antigravity-profile NAME` | Profile names. Each defaults to the provider name followed by `-main`. |

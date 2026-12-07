@@ -6,6 +6,7 @@ use super::{
     terminal::Terminal,
 };
 use crate::config::{Config, Provider};
+use clap::ValueEnum;
 use serde::Serialize;
 use serde_yaml_ng::{Mapping, Value};
 use std::collections::BTreeSet;
@@ -69,7 +70,7 @@ impl Plan {
             return Err(selection(
                 hive_input::Code::ConflictingArguments,
                 "--provider",
-                "unique codex/claude choices, at least one",
+                "one or more distinct provider IDs",
             ));
         }
         let default = default_provider(options, existing.as_ref(), &providers, terminal)?;
@@ -130,12 +131,7 @@ impl Plan {
     }
 }
 fn parse_provider(text: &str, flag: &'static str) -> Result<Provider> {
-    match text {
-        "codex" => Ok(Provider::Codex),
-        "claude" => Ok(Provider::Claude),
-        "antigravity" => Ok(Provider::Antigravity),
-        _ => Err(choice(flag, "codex, claude or antigravity")),
-    }
+    Provider::from_str(text, false).map_err(|_| choice(flag, "a supported provider ID"))
 }
 
 fn providers(
@@ -150,10 +146,15 @@ fn providers(
         .map(|c| c.auth_profiles.values().map(|p| p.provider).collect())
         .unwrap_or_default();
     if existing.is_empty() {
+        let choices = Provider::value_variants()
+            .iter()
+            .map(|provider| provider.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
         terminal
             .ask(
                 "--provider",
-                "Providers (comma-separated): codex, claude, antigravity",
+                &format!("Providers (comma-separated): {choices}"),
                 Some("codex"),
             )?
             .split(',')

@@ -43,7 +43,7 @@ pub(super) struct Args {
     #[arg(long = "attach", value_name = "PATH")]
     attachments: Vec<PathBuf>,
     #[arg(long, value_enum)]
-    /// Native provider to use: codex, claude or antigravity.
+    /// Native provider to use for this agent.
     provider: Option<Provider>,
     #[arg(long, value_parser = hive_input::clap::parsers::config_name)]
     /// Configured login profile or fallback group.

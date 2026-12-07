@@ -44,7 +44,7 @@ fn fields(path: &str) -> &'static [(&'static str, &'static str)] {
         ],
         "spawn" => &[
             ("timeout", "an integer from 1 to 3600 seconds"),
-            ("provider", "codex, claude or antigravity"),
+            ("provider", "a supported provider ID"),
             ("model", MODEL),
             ("effort", EFFORT),
             ("sandbox", "read-only, workspace-write or full-access"),
@@ -56,11 +56,8 @@ fn fields(path: &str) -> &'static [(&'static str, &'static str)] {
             ("claude_model", MODEL),
             ("codex_effort", EFFORT),
             ("claude_effort", EFFORT),
-            (
-                "provider",
-                "codex, claude or antigravity, separated by commas",
-            ),
-            ("default_provider", "codex, claude or antigravity"),
+            ("provider", "one or more comma-separated provider IDs"),
+            ("default_provider", "a supported provider ID"),
             ("login", "browser, device or skip"),
         ],
         "send" => &[

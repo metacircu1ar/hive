@@ -28,7 +28,7 @@ reconcile any pages already imported, then start a new import explicitly.
 ### Windows through WSL 2
 
 Install Ubuntu inside WSL 2, then follow the Linux instructions there. Install
-Linux Codex and Claude CLIs inside WSL; Windows provider executables cannot be
+the Linux version of each provider CLI you plan to use inside WSL; Windows provider executables cannot be
 used. Keep state, knowledge roots and agent working directories on the WSL Linux
 filesystem, such as under `~`, rather than a mounted Windows drive under `/mnt/c`.
 For semantic search, use Comb's bundled CPU server inside WSL, your own
@@ -60,8 +60,8 @@ cannot confirm their cleanup, and status keeps showing their work as unsettled.
 
 ## Requirements
 
-- Native Codex or Claude Code. Setup can install a missing CLI with explicit
-  consent. Provider CLIs must meet the [minimum supported versions](compatibility.md);
+- Install the native CLI for each [agent provider](../README.md#supported-agents) you want to use.
+  Where automatic installation is available, setup asks for consent. Provider CLIs must meet the [minimum supported versions](compatibility.md);
   newer admitted versions can be used and are reported as `untested`.
   Hive keeps isolated profiles and does not reuse an ordinary provider login.
 - For Gemini agents, install the native Google Antigravity CLI (`agy`) on the

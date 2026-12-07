@@ -4,26 +4,24 @@
 
 <h1 align="center">Hive</h1>
 
-**Hive runs Claude and Codex agents as a team that persists.** Agents delegate work to
+**Hive runs a persistent team of coding agents.** Agents delegate work to
 each other, review each other's changes, ask you when they need a decision, and pick up
 where they stopped after a restart. One local daemon, one CLI, MIT.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/metacircu1ar/hive/main/docs/demo.gif" alt="hivectl tui running a lead agent, two Codex workers and a Claude reviewer" width="960">
+  <img src="https://raw.githubusercontent.com/metacircu1ar/hive/main/docs/demo.gif" alt="hivectl tui running a lead agent, two workers and a read-only reviewer" width="960">
 </p>
 
-*A lead agent splits a task between two Codex workers, sends their combined change to a
-read-only Claude reviewer, then asks you before writing the changelog
+*A lead agent splits a task between two workers, sends their combined change to a
+read-only reviewer, then asks you before writing the changelog
 ([shop-team example](https://github.com/metacircu1ar/hive/blob/main/e2e/examples/shop-team/coordinator.md), 2× speed).*
 
 [Quick start](#quick-start) · [Why Hive](#why-hive) · [CLI reference](docs/cli-reference.md) ·
 follow new versions with **Watch → Custom → Releases**
 
-Hive runs Codex, Claude and Google Antigravity (Gemini) agents as persistent, separately addressable
-conversations. A local daemon owns provider processes, schedules work, stores
-messages and results, and resumes conversations when more input arrives. Agents
-can delegate work, exchange reviews and ask a human questions. Codex and Claude
-can also branch a conversation into a new agent.
+Each agent has its own conversation and address. A local daemon starts provider
+processes, schedules work, stores messages and results, and resumes a conversation
+when more input arrives.
 
 An **agent ID** survives unloading and orderly daemon restarts. Use
 `hivectl daemon restart` to stop the daemon, confirm cleanup, and start the selected
@@ -38,8 +36,19 @@ configuration setting and example. The bundled [agent skill](skills/hive/SKILL.m
 explains how an AI agent should operate Hive and links to the CLI reference for
 commands.
 
+## Supported agents
+
+| Agent | Provider ID | Authentication | Capabilities |
+| --- | --- | --- | --- |
+| OpenAI Codex | `codex` | Subscription or API key | Can branch conversations |
+| Claude Code | `claude` | Subscription or API key | Can branch conversations |
+| Gemini via Google Antigravity | `antigravity` | Subscription | Read-only agents. See [setup](docs/setup.md#google-antigravity) and [live capability checks](docs/cli-reference.md#google-antigravity-capabilities). |
+
+Use the provider ID in configuration and with `hivectl spawn --provider`.
+
 ## Contents
 
+- [Supported agents](#supported-agents)
 - [Why Hive](#why-hive)
 - [Quick start](#quick-start)
 - [Agents in your terminal](docs/terminal.md)
@@ -114,11 +123,11 @@ batch targeting a held agent is rejected atomically.
   mailbox. Agents message each other, the work survives restarts, and nothing depends on
   a terminal staying open.
 - **Compared with a provider's own subagents:** those live and end inside one turn of one
-  conversation. Hive agents persist, can come from either provider, and a person can
+  conversation. Hive agents persist, can use different providers, and a person can
   follow and message any of them.
 - **Reviews as a first-class step:** send one change to several reviewers at once and get
-  their findings back as a single result, with Codex implementing and Claude reviewing, or
-  the reverse.
+  their findings back as a single result. The reviewers can use a different provider
+  from the implementor.
 - **Several subscriptions as one pool:** agents spread across your logins, and pending work
   moves when one login hits its limit.
 
@@ -140,7 +149,7 @@ and a browser download is quarantined. See
 [macOS downloads](docs/platforms-and-installation.md#macos-downloads-and-gatekeeper).
 
 Setup saves provider defaults, configures optional Comb and starts user login
-services. It keeps its own isolated Codex/Claude logins. The
+services. It keeps separate logins for each provider profile. The
 [setup guide](docs/setup.md) covers source builds, every setup flag, scripted
 answers, native/HTTP models, services, upgrades, removal and manual setup.
 
@@ -230,20 +239,9 @@ their conversation. `hivectl auth groups` shows each member's load, and agent `s
 shows why its login was chosen. An `ordered` group uses its members as a fallback
 chain instead. See [login groups](docs/cli-reference.md#login-groups).
 
-## Run a Gemini agent
-
-Hive connects to Google's Antigravity CLI (`agy`) through the Agent Client Protocol
-(ACP). Use an isolated Google subscription profile and a read-only agent. Once
-the running daemon has verified hosted tools for your model and effort, Gemini
-agents can spawn workers, exchange Hive messages and ask for approvals. Each
-loaded conversation uses one provider process. Hive opens native sessions in a
-private directory so the agent's project cannot install Antigravity hooks. See the
-[setup walkthrough](docs/setup.md#google-antigravity) and
-[capability table](docs/cli-reference.md#google-antigravity-capabilities).
-
 ## API-key profiles
 
-Hive supports both subscriptions and paid API keys for Codex and Claude. Configure
+See [supported agents](#supported-agents) for the authentication methods each provider accepts. Configure
 an API profile with exactly one source: an environment-variable name (`api_key_env`)
 or a private key file (`api_key_file`). Never put the key itself in YAML, command
 arguments or agent messages. API inference is billed by the provider; set spending
@@ -294,7 +292,7 @@ hivectl send AGENT_ID --body-file question.md \
 
 Files are captured when the message is accepted, so queued and scheduled input
 keeps the original bytes. Larger files remain clearly labeled live paths.
-Eligible images go directly into Codex or Claude turns; all files also get a
+Providers with native image input receive eligible images directly; all files also get a
 reference for file tools. See [files and images](docs/cli-reference.md#files-and-images)
 for limits, agent tools, steering, retention, and replay rules.
 
@@ -413,9 +411,9 @@ fixed agent-start rate across storage devices.
 See [provider compatibility](docs/compatibility.md) for version admission and
 provider-specific capability limits.
 
-Current scope includes Codex and Claude subscription/API-key agents, Antigravity subscription agents, flat visibility, parent-bound
-lifetimes, durable asynchronous messages, joined batches, external calls, approvals, Codex branching,
-Claude branching with copied-history checks, manual and grouped login changes. Graphs, graph permissions,
+Agents have flat visibility, optional parent-bound lifetimes, durable asynchronous messages,
+joined batches, external calls and approvals. Hive supports manual and grouped login changes.
+Conversation branching depends on the provider. Graphs, graph permissions,
 and cross-login native history cloning are not implemented. Do not infer an
 execution permission boundary from a parent link or an advisory approval.
 

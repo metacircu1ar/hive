@@ -96,7 +96,20 @@ fn values(arg: &clap::Arg) -> Vec<String> {
         .collect()
 }
 
+pub fn supported_provider_ids() -> Vec<String> {
+    let readme = GUIDES.iter().find(|guide| guide.name == "readme").unwrap();
+    markdown::table_rows(section(readme.text, "Supported agents"))
+        .into_iter()
+        .map(|row| row[1].clone())
+        .collect()
+}
+
 fn argument_gaps(command: &Command, text: &str, globals: &BTreeSet<String>) -> Vec<String> {
+    let linked_providers = if text.contains("](../README.md#supported-agents)") {
+        supported_provider_ids()
+    } else {
+        Vec::new()
+    };
     let mut errors = Vec::new();
     let mut expected = flags(command);
     expected.retain(|flag, _| !globals.contains(flag));
@@ -113,7 +126,9 @@ fn argument_gaps(command: &Command, text: &str, globals: &BTreeSet<String>) -> V
     }
     for (name, values) in expected {
         for value in values {
-            if !mentions(text, &value) {
+            let covered_by_link = matches!(name.as_str(), "--provider" | "--default-provider")
+                && linked_providers.contains(&value);
+            if !mentions(text, &value) && !covered_by_link {
                 errors.push(format!("{name} missing value {value}"));
             }
         }

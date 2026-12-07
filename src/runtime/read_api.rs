@@ -81,11 +81,7 @@ pub(super) fn dispatch(
         }),
         Request::OptionsCatalog(args) => crate::options::listing(
             args.provider
-                .optional(
-                    Op::OptionsCatalog,
-                    "/provider",
-                    "codex, claude or antigravity",
-                )?
+                .optional(Op::OptionsCatalog, "/provider", "a supported provider ID")?
                 .copied(),
             args.model
                 .optional(Op::OptionsCatalog, "/model", "a model token")?

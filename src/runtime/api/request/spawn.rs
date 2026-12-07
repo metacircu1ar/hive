@@ -83,7 +83,7 @@ impl SpawnArgs {
             role,
             provider: self
                 .provider
-                .optional(Op::Spawn, "/provider", "codex, claude or antigravity")?
+                .optional(Op::Spawn, "/provider", "a supported provider ID")?
                 .copied(),
             auth: self
                 .auth
