@@ -182,11 +182,13 @@ fn indexed_completeness_plan(comb: &Comb) {
         .unwrap()
         .join("\n");
     assert!(
-        plan.contains("SCAN p USING COVERING INDEX sqlite_autoindex_pages_1"),
+        plan.contains("MERGE (EXCEPT)")
+            && plan.contains("SCAN pages USING COVERING INDEX sqlite_autoindex_pages_1"),
         "{plan}"
     );
     assert!(
-        plan.contains("SEARCH c USING COVERING INDEX sqlite_autoindex_relation_coverage_1"),
+        plan.contains("COVERING INDEX sqlite_autoindex_relation_coverage_1")
+            && !plan.contains("USE TEMP B-TREE"),
         "{plan}"
     );
 }

@@ -165,10 +165,6 @@ fn graph_query_bytes_match_before_relocation() {
             graph::PROJECTION_COMPLETE,
             original::graph::PROJECTION_COMPLETE,
         ),
-        (
-            graph::PROJECTION_MEMBERSHIP,
-            original::graph::PROJECTION_MEMBERSHIP,
-        ),
         (graph::INCOMPLETE, original::graph::INCOMPLETE),
         (graph::ALL_TOTALS, original::graph::ALL_TOTALS),
         (graph::FILTERED_TOTALS, original::graph::FILTERED_TOTALS),
@@ -227,4 +223,42 @@ fn graph_hydration_query_bytes_match_before_wrapping() {
         search::HYDRATE_GRAPH.as_bytes(),
         hydrate_original::HYDRATE_GRAPH.as_bytes()
     );
+}
+
+#[test]
+fn ordered_projection_membership_preserves_the_original_null_and_orphan_checks() {
+    let db = rusqlite::Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE pages(slug TEXT PRIMARY KEY);
+                      CREATE TABLE relation_coverage(source TEXT PRIMARY KEY);",
+    )
+    .unwrap();
+    for (change, expected) in [
+        ("", true),
+        (
+            "INSERT INTO pages VALUES ('a'),('b'); INSERT INTO relation_coverage VALUES ('a'),('b');",
+            true,
+        ),
+        (
+            "UPDATE relation_coverage SET source='c' WHERE source='b';",
+            false,
+        ),
+        (
+            "UPDATE relation_coverage SET source='b' WHERE source='c'; INSERT INTO pages VALUES (NULL); INSERT INTO relation_coverage VALUES (NULL);",
+            false,
+        ),
+        ("DELETE FROM pages WHERE slug IS NULL;", true),
+    ] {
+        db.execute_batch(change).unwrap();
+        for query in [
+            original::graph::PROJECTION_MEMBERSHIP,
+            graph::PROJECTION_MEMBERSHIP,
+        ] {
+            assert_eq!(
+                db.query_row(query, [], |row| row.get::<_, bool>(0))
+                    .unwrap(),
+                expected
+            );
+        }
+    }
 }

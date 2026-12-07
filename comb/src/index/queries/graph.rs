@@ -43,11 +43,10 @@ pub(in crate::index) const NODE: &str = concat!(
 // Count-only SQLite operations use compact indexes, not page JSON payloads.
 pub(in crate::index) const PROJECTION_COMPLETE: &str =
     "SELECT (SELECT count(*) FROM pages)=(SELECT count(*) FROM relation_coverage)";
-// Equal counts plus membership prove a complete projection. Both sides have
-// compact slug indexes; never read page JSON to validate this invariant.
-pub(in crate::index) const PROJECTION_MEMBERSHIP: &str = "SELECT NOT EXISTS(SELECT 1 FROM pages p \
-    WHERE NOT EXISTS(SELECT 1 \
-     FROM relation_coverage c WHERE c.source=p.slug))";
+// Equal counts plus membership prove a complete projection. Merge the two
+// ordered slug indexes in one pass. A null page slug never has a valid match.
+pub(in crate::index) const PROJECTION_MEMBERSHIP: &str = "SELECT NOT EXISTS(SELECT 1 FROM pages WHERE slug IS NULL) AND \
+     (SELECT slug FROM pages EXCEPT SELECT source FROM relation_coverage ORDER BY 1 LIMIT 1) IS NULL";
 pub(in crate::index) const INCOMPLETE: &str = concat!(
     "SELECT count(*) FROM relation_coverage c INDEXED BY relation_coverage_current \
      WHERE c.current_incomplete=1 AND EXISTS(SELECT 1 FROM pages p WHERE \
