@@ -774,7 +774,7 @@ and util-linux `findmnt`. Hive refuses
 nested workspace mounts and checks the provider metadata mounts before running
 a workspace-write command. Use the official Codex distribution with bundled
 Bubblewrap on Ubuntu 22.04. A standalone installation needs a system Bubblewrap
-that supports `--argv0`. A command can write to temporary directories inside the
+that can set the command’s process name (`argv[0]`). A command can write to temporary directories inside the
 Linux sandbox. Those writes disappear on exit unless the directory is part of
 the writable workspace. On cancellation or timeout, Hive gives the Linux sandbox
 helper one second to remove temporary mount targets before forcing it to exit.
