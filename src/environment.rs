@@ -166,6 +166,7 @@ pub(crate) fn runtime_codex_executable(command: &OsStr) -> Result<PathBuf> {
             .join("node_modules/@openai")
             .join(target.0)
             .join("vendor"),
+        package.with_file_name(target.0).join("vendor"),
         package.join("vendor"),
     ] {
         let path = vendor.join(target.1).join("bin/codex");

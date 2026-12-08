@@ -3,6 +3,7 @@
 pub(crate) mod bridge_helper;
 mod connection;
 pub(crate) mod session;
+pub(crate) mod terminal;
 pub(crate) mod wire;
 
 use super::{Cancellation, CleanupReceipt, Operation, OwnedGroup};

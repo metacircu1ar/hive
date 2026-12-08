@@ -187,6 +187,28 @@ def finish_prompt(rid, sid, instructions, text):
         assert hook(sid, "run_command", "escalate", {"BypassSandbox": True})["decision"] == "deny"
         assert not permission(sid, "run_command", {"BypassSandbox": True}, "no-grant", "execute")
         assert hook(sid, "invoke_subagent", "native", {})["decision"] == "deny"
+        if not restricted:
+            bridge = sessions[sid]["bridge"]
+            name = "mcp_hive_terminal"
+            assert any(t["name"] == "terminal" for t in bridge.tools)
+            args = {"command": "printf terminal-out; printf terminal-err >&2; exit 13"}
+            params = dict(name="terminal", arguments=args)
+            bridge.call("tools/call", params, refused=True)
+            assert hook(sid, name, "changed", args)["decision"] == "force_ask"
+            assert not permission(sid, name, {"command": "printf changed"}, "changed", "other")
+            for call, command, expected in [
+                ("first", args, (13, "terminal-out", "terminal-err")),
+                ("second", {"command": "printf healthy"}, (0, "healthy", "")),
+            ]:
+                assert hook(sid, name, call, command)["decision"] == "force_ask"
+                assert permission(sid, name, dict(toolSummary="foreground shell", **command), call, "other")
+                bridge.call("tools/call", dict(name="terminal", arguments={"command": "printf changed"}), refused=True)
+                params = dict(name="terminal", arguments=command)
+                result = bridge.call("tools/call", params)
+                assert result["isError"] == (expected[0] != 0)
+                receipt = json.loads(result["content"][0]["text"])
+                assert (receipt["exit_code"], receipt["stdout"], receipt["stderr"]) == expected
+                bridge.call("tools/call", params, refused=True)
         if restricted:
             assert f"read_file({Path(sessions[sid]['cwd']).parent.parent})" in grant["deny"]
             assert Path(sessions[sid]["cwd"]).parent.parent.name == ".hive-launch-images"
@@ -204,6 +226,18 @@ def finish_prompt(rid, sid, instructions, text):
         args = admitted["overwrite"]
         output = Path(args["Path"]).read_text() if permission(sid, "read_file", args, "actual-read", "read") else "declined"
     elif "hold-for-interrupt" in text:
+        pending[sid] = rid
+        return
+    elif "hold-terminal-command" in text:
+        name = "mcp_hive_terminal"
+        args = {"command": "exec python3 -c 'import fcntl, pathlib, time; f=open(\"terminal.lock\",\"r\"); fcntl.flock(f, fcntl.LOCK_EX); pathlib.Path(\"terminal-ready\").touch(); time.sleep(90)'"}
+        assert hook(sid, name, "foreground", args)["decision"] == "force_ask"
+        assert permission(sid, name, args, "foreground", "other")
+        bridge = sessions[sid]["bridge"]
+        params = dict(name="terminal", arguments=args)
+        bridge.seq += 1
+        bridge.write(dict(id=bridge.seq, method="tools/call", params=params))
+        held_tools[sid] = (True, params)
         pending[sid] = rid
         return
     elif "hold-hosted-permission" in text or "hold-comb-call" in text:

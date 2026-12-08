@@ -3,8 +3,10 @@ mod cancellation;
 mod foreground;
 mod reaping;
 mod signals;
+mod terminal;
 pub use reaping::Reaping;
 pub use signals::{RestoreErrors, Signals};
+pub use terminal::TerminalOutput;
 #[cfg(target_os = "macos")]
 mod group;
 use crate::{Result, invalid};
@@ -209,6 +211,24 @@ fn capture_configured(
     timeout: Option<Duration>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Output> {
+    capture_streams(spawn, cmd, timeout, cancelled, false).map(|r| r.output)
+}
+/// Capture human-readable terminal streams, retaining their head and tail on overflow.
+pub fn capture_terminal(
+    spawn: Spawn,
+    cmd: &mut Command,
+    timeout: Duration,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<TerminalOutput> {
+    capture_streams(spawn, cmd, Some(timeout), cancelled, true)
+}
+fn capture_streams(
+    spawn: Spawn,
+    cmd: &mut Command,
+    timeout: Option<Duration>,
+    cancelled: &dyn Fn() -> bool,
+    terminal: bool,
+) -> Result<TerminalOutput> {
     if cancelled() {
         return Err(std::io::ErrorKind::Interrupted.into());
     }
@@ -231,13 +251,13 @@ fn capture_configured(
     if let Some(stderr) = &stderr {
         nonblocking(stderr)?;
     }
-    let mut out = Vec::new();
-    let mut err = Vec::new();
+    let mut out = terminal::Capture::default();
+    let mut err = terminal::Capture::default();
     let deadline = timeout.map(|t| Instant::now() + t);
     loop {
-        drain(&mut stdout, &mut out)?;
+        out.drain(&mut stdout, terminal)?;
         if let Some(stderr) = &mut stderr {
-            drain(stderr, &mut err)?;
+            err.drain(stderr, terminal)?;
         }
         if cancelled() {
             return Err(std::io::ErrorKind::Interrupted.into());
@@ -248,12 +268,25 @@ fn capture_configured(
         let exited = child.exited()?;
         if exited {
             child.kill_group()?;
-            drain(&mut stdout, &mut out)?;
-            if let Some(stderr) = &mut stderr {
-                drain(stderr, &mut err)?;
+            loop {
+                let more_out = out.drain(&mut stdout, terminal)?;
+                let more_err = if let Some(stderr) = &mut stderr {
+                    err.drain(stderr, terminal)?
+                } else {
+                    false
+                };
+                if !more_out && !more_err {
+                    break;
+                }
+                if cancelled() {
+                    return Err(std::io::ErrorKind::Interrupted.into());
+                }
+                if deadline.is_some_and(|d| Instant::now() >= d) {
+                    return Err(std::io::ErrorKind::TimedOut.into());
+                }
             }
             let status = child.wait_ready()?;
-            return Output::decode(status, out, err);
+            return terminal::Capture::finish(status, out, err, terminal);
         }
         std::thread::sleep(CAPTURE_POLL);
     }

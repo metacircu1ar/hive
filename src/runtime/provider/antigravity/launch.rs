@@ -8,6 +8,7 @@ pub(in crate::runtime::provider) struct PreparedLaunch {
     pub(super) bridge: Bridge,
     pub(super) hook: Bridge,
     pub(super) native_workspace: PathBuf,
+    pub(super) terminal: Option<super::terminal::Terminal>,
 }
 
 impl PreparedLaunch {
@@ -24,6 +25,9 @@ impl PreparedLaunch {
         let binary = launcher.executable()?;
         let protected = launcher.protected_root()?;
         let bridge = Bridge::new(binary.clone(), &protected)?;
+        let terminal = config
+            .terminal_enabled()
+            .then(|| super::terminal::Terminal::new(&protected, binary.clone()));
         let mut hook = Bridge::new(binary, &protected)?;
         let private_read_workspace = cmd
             .get_current_dir()
@@ -59,6 +63,7 @@ impl PreparedLaunch {
             bridge,
             hook,
             native_workspace,
+            terminal,
         })
     }
 

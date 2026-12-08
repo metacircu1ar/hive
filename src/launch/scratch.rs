@@ -33,7 +33,10 @@ fn open_directory(path: &Path) -> Result<File> {
 impl Scratch {
     pub(crate) fn new(root: &Path) -> Result<Self> {
         // A sweeper cannot observe the new name before its directory is locked.
-        let _cache = state::Lock::index(&root.join("cache.lock"))?;
+        Self::new_locked(root, state::Lock::index(&root.join("cache.lock"))?)
+    }
+
+    pub(crate) fn new_locked(root: &Path, _cache: state::Lock) -> Result<Self> {
         let directory = tempfile::Builder::new()
             .prefix(PREFIX)
             .rand_bytes(SUFFIX_LEN)

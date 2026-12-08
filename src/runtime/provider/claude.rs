@@ -13,7 +13,7 @@ pub(super) use discovery::catalog;
 pub(crate) use discovery::{Discovery, discover};
 mod launch;
 pub(super) use launch::{PROTECTED, protected, workspace_file};
-mod read_only_git;
+pub(super) mod read_only_git;
 #[cfg(test)]
 pub(crate) mod tests;
 pub(crate) mod wire;

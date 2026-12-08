@@ -33,6 +33,9 @@ impl Codec {
                 .turn
                 .as_ref()
                 .is_some_and(|t| t.session == session && t.interrupt.is_none());
+        if in_turn && self.terminal_running() {
+            return self.hook.respond(id, json!("deny"));
+        }
         if in_turn && self.config.native_action(name, &msg["params"]) {
             let digest = msg.pointer("/params/file_digest").and_then(Value::as_str);
             if self.hook_allow.is_some() || self.permission.is_some() || self.active_call.is_some()
@@ -65,13 +68,17 @@ impl Codec {
                 && self.config.advertised(n)
                 && self.hook_allow.is_none()
                 && self.permission.is_none()
+                && !self.terminal_running()
                 && self.active_call.is_none()
         });
-        let decision = if let Some(name) = permit {
+        let digest = msg["params"]["file_digest"].as_str();
+        let decision = if let Some(name) =
+            permit.filter(|name| *name != crate::process::acp::terminal::TOOL || digest.is_some())
+        {
             self.hook_allow = Some(GrantedTool {
                 name: name.to_owned(),
                 call: call.to_owned(),
-                file_digest: None,
+                file_digest: digest.map(str::to_owned),
             });
             "force_ask"
         } else {
@@ -111,13 +118,21 @@ impl Codec {
         }
         let hook = self.hook_allow.take();
         let allowed = name.filter(|name| {
-            hook.as_ref()
-                .is_some_and(|h| h.name == *name && h.call == request.tool_call.id)
-                && request.tool_call.kind.as_deref() == Some("other")
+            hook.as_ref().is_some_and(|h| {
+                h.name == *name
+                    && h.call == request.tool_call.id
+                    && (*name != crate::process::acp::terminal::TOOL
+                        || (h.file_digest.is_some()
+                            && h.file_digest
+                                == crate::process::acp::terminal::digest(
+                                    &request.tool_call.raw_input,
+                                )))
+            }) && request.tool_call.kind.as_deref() == Some("other")
                 && self.config.advertised(name)
                 && self.bridge_ready
                 && !self.sealed
                 && self.permission.is_none()
+                && !self.terminal_running()
                 && self.active_call.is_none()
                 && self
                     .turn
@@ -210,12 +225,18 @@ impl Codec {
                         .filter(|(_, (grant, permitted_args))| {
                             grant.name == name
                                 && self.config.advertised(name)
+                                && !self.terminal_running()
                                 && self.active_call.is_none()
                                 && args.and_then(Value::as_object) == Some(permitted_args)
                         })
                 else {
                     return self.bridge.refuse(id, -32602);
                 };
+                if name == crate::process::acp::terminal::TOOL {
+                    let args = args.ok_or_else(invalid)?;
+                    self.permission = None;
+                    return self.start_terminal(id, args);
+                }
                 self.calls = self.calls.checked_add(1).ok_or_else(invalid)?;
                 self.frames.push_back(json!({"id":self.calls,"method":"item/tool/call","params":{
                     "threadId":turn.session,"turnId":turn.id,"callId":grant.call,"tool":name,"arguments":args}}));

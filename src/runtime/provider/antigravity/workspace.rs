@@ -6,7 +6,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 
 // In addition to the shared coding-agent metadata, protect Google's project configuration.
-const PROJECT_SETTINGS: &[&str] = &[".gemini", ".agents", "_agents", ".agent", "_agent", ".hive"];
+use crate::process::acp::terminal::PROJECT_SETTINGS;
 
 fn rule(action: &str, path: &Path) -> Result<String> {
     let value = path

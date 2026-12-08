@@ -42,7 +42,7 @@ commands.
 | --- | --- | --- | --- |
 | OpenAI Codex | `codex` | Subscription or API key | Can branch conversations |
 | Claude Code | `claude` | Subscription or API key | Can branch conversations |
-| Gemini via Google Antigravity | `antigravity` | Subscription | Can read and edit repository files. Native shell commands are unavailable. See [setup](docs/setup.md#google-antigravity) and [live capability checks](docs/cli-reference.md#google-antigravity-capabilities). |
+| Gemini via Google Antigravity | `antigravity` | Subscription | Can edit repository files and run shell commands through Hive. Restricted shell access requires the local Codex sandbox executable. See [setup](docs/setup.md#google-antigravity) and [capabilities by sandbox mode](docs/cli-reference.md#google-antigravity-capabilities). |
 
 Use the provider ID in configuration and with `hivectl spawn --provider`.
 

@@ -64,6 +64,7 @@ pub(super) fn run(
     let marker = Uuid::new_v4().to_string();
     let role = format!("Finish this check by replying with the following literal marker: {marker}");
     let config = Arc::new(Config {
+        shell_sandbox: None,
         canary: true,
         workspace_read,
         state_root: inputs.state.root.clone(),

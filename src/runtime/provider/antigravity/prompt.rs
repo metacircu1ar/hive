@@ -56,6 +56,7 @@ impl Codec {
             );
             return Ok(());
         };
+        self.cancel_terminal()?;
         self.invalidate_read()?;
         if let Some(call) = self.active_call.take() {
             // agy may wait for the MCP response before acknowledging session/cancel.
@@ -126,7 +127,8 @@ impl Codec {
                 if !self.turn.as_ref().is_some_and(|t| t.native == ticket) {
                     return Err(invalid());
                 }
-                if self.active_call.is_some()
+                if self.terminal_running()
+                    || self.active_call.is_some()
                     || self.permission.is_some()
                     || self.hook_allow.is_some()
                 {

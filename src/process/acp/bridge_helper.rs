@@ -20,6 +20,13 @@ pub(crate) const MAX_LINE: usize = crate::limits::JOIN_TRANSPORT_BYTES;
 pub(crate) fn dispatch() -> Option<ExitCode> {
     let mut args = env::args_os().skip(1);
     let first = args.next();
+    if first.as_deref() == Some(std::ffi::OsStr::new(super::terminal::ARG)) {
+        return Some(if args.next().is_none() {
+            super::terminal::run()
+        } else {
+            ExitCode::FAILURE
+        });
+    }
     if first.as_deref() == Some(std::ffi::OsStr::new(HOOK)) {
         // Native clients can interpret an empty or invalid hook response as permission.
         // A missing callback must produce its documented hard denial on stdout.
@@ -83,6 +90,13 @@ fn relay() -> io::Result<()> {
         let crate::decode::StrictJson(v) = serde_json::from_slice(&line)?;
         socket.write_all(&line)?;
         if v.get("id").is_some() {
+            let terminal =
+                v["method"] == "tools/call" && v["params"]["name"] == super::terminal::TOOL;
+            replies.get_ref().set_read_timeout(Some(if terminal {
+                super::terminal::TIMEOUT + Duration::from_secs(30)
+            } else {
+                Duration::from_secs(120)
+            }))?;
             let response = read_line(&mut replies)?.ok_or(io::ErrorKind::UnexpectedEof)?;
             let crate::decode::StrictJson(result) = serde_json::from_slice(&response)?;
             if !matches!(v.get("id"), Some(Value::String(_) | Value::Number(_)))
@@ -179,7 +193,7 @@ fn policy() -> io::Result<Value> {
     let call = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"policy","params":{
         "session":hook.conversation_id,"tool":hook.tool_call.name,"call":hook.tool_call.id,
         "read_path":file_tool.then(||args.get("Path").and_then(Value::as_str)).flatten(),
-        "file_digest": file_digest(&hook.tool_call.name, args),
+        "file_digest": if hook.tool_call.name == "mcp_hive_terminal" { super::terminal::digest(args) } else {file_digest(&hook.tool_call.name, args)},
         "artifact": args.get("ArtifactMetadata").is_some_and(|a| !a.is_null())
     }});
     writeln!(socket, "{call}")?;

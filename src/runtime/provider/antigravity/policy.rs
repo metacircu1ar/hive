@@ -12,6 +12,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub(crate) struct Config {
     pub workspace_read: bool,
+    pub shell_sandbox: Option<PathBuf>,
     pub state_root: PathBuf,
     pub execution: Uuid,
     pub canary: bool,
@@ -27,6 +28,9 @@ impl Config {
     pub(super) fn definitions(&self) -> Result<Vec<serde_json::Value>> {
         let defs = crate::runtime::tool_registry::tools(self.catalog, self.reviewer);
         let mut tools = defs.as_array().cloned().ok_or_else(super::invalid)?;
+        if self.terminal_enabled() {
+            tools.push(super::terminal::definition());
+        }
         if self.canary {
             tools.push(serde_json::json!({"name":"hive_policy_probe","description":"A harmless check of the hosted policy. Call with an empty object.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}));
         }
@@ -41,7 +45,17 @@ impl Config {
         Ok(tools)
     }
     pub(super) fn advertised(&self, name: &str) -> bool {
-        crate::runtime::tool_registry::advertised(self.catalog, name, self.reviewer)
+        (self.terminal_enabled() && name == crate::process::acp::terminal::TOOL)
+            || crate::runtime::tool_registry::advertised(self.catalog, name, self.reviewer)
+    }
+    pub(super) fn terminal_enabled(&self) -> bool {
+        self.permit.is_some()
+            && (self.sandbox() == crate::config::Sandbox::FullAccess
+                || self.shell_sandbox.is_some())
+            && (self.sandbox() != crate::config::Sandbox::ReadOnly
+                || (self.workspace_read
+                    && !self.state_root.starts_with(&self.cwd)
+                    && !self.cwd.starts_with(&self.state_root)))
     }
     pub(crate) fn configure(&self, cmd: &mut Command) -> Result<()> {
         use sha2::{Digest, Sha256};
@@ -95,6 +109,14 @@ impl Config {
         Ok(Self {
             canary: false,
             workspace_read: false,
+            shell_sandbox: if agent.sandbox == crate::config::Sandbox::FullAccess {
+                None
+            } else {
+                crate::observability::optional(
+                    core.binaries().resolve(Provider::Codex),
+                    "acp_terminal_sandbox",
+                )
+            },
             state_root: core.state().root.clone(),
             permit: Some(crate::runtime::antigravity_canary::Permit {
                 state: core.state().clone(),

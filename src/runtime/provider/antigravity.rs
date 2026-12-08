@@ -5,6 +5,7 @@ mod human;
 mod launch;
 mod policy;
 mod prompt;
+mod terminal;
 mod workspace;
 
 use crate::{
@@ -59,6 +60,7 @@ struct ToolRequest {
 )]
 pub(crate) struct Codec {
     native_workspace: PathBuf,
+    terminal: Option<terminal::Terminal>,
     config: Arc<Config>,
     native: Transport,
     bridge: Bridge,
@@ -94,11 +96,13 @@ impl Codec {
             mut bridge,
             mut hook,
             native_workspace,
+            terminal,
         } = prepared;
         hook.bind(provider);
         bridge.bind(provider);
         Self {
             native_workspace,
+            terminal,
             hook,
             hook_allow: None,
             denied_probe: false,
@@ -168,6 +172,9 @@ impl Codec {
         let mut fds = self.native.read_fds();
         fds.extend(self.bridge.fds());
         fds.extend(self.hook.fds());
+        if let Some(job) = self.terminal.as_ref().and_then(|t| t.job.as_ref()) {
+            fds.push(job.fd());
+        }
         fds.extend(wake);
         let duration =
             if self.native.has_pending_write() || self.bridge.writing() || self.hook.writing() {
@@ -187,6 +194,7 @@ impl Codec {
             && self.session.is_none()
             && !self.unresolved_open
             && self.active_call.is_none()
+            && !self.terminal_running()
             && self.held_read.is_none()
             && self.permission.is_none()
             && !self.native.has_pending_write()
@@ -216,6 +224,13 @@ impl Codec {
             "Provider did not acknowledge the request in time.",
         ))
     }
+    fn terminal_instructions(&self) -> &'static str {
+        if self.terminal.is_some() {
+            "\nUse mcp_hive_terminal to run foreground commands in the project and inspect the exit code, stdout and stderr."
+        } else {
+            ""
+        }
+    }
     fn open(
         &mut self,
         id: u64,
@@ -244,8 +259,9 @@ impl Codec {
         } else {
             "\nUse read_file, write_file and edit_file with absolute project paths."
         };
+        let shell = self.terminal_instructions();
         let instructions = format!(
-            "{}{project_tools}\n\nUse this Hive workspace for project paths, attachments and child agents. Its absolute path is {}.",
+            "{}{project_tools}{shell}\n\nUse this Hive workspace for project paths, attachments and child agents. Its absolute path is {}.",
             base.developer_instructions,
             Value::from(logical_workspace)
         );
@@ -307,6 +323,7 @@ impl Codec {
         if self.session.as_deref() != Some(thread)
             || self.turn.is_some()
             || self.active_call.is_some()
+            || self.terminal_running()
             || self.permission.is_some()
         {
             return Ok(false);
@@ -369,6 +386,7 @@ impl Codec {
         if let Some(f) = self.frames.pop_front() {
             return Ok(Some(f));
         }
+        self.service_terminal()?;
         self.service_hook()?;
         self.service_bridge()?;
         let event = self.native.step()?;

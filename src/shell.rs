@@ -8,6 +8,7 @@ const SUPERVISION_FAILED: &str = "Shell supervision failed.";
 mod diagnostics;
 pub(crate) mod guard;
 mod helper;
+pub(crate) mod metadata;
 
 pub(crate) const TOKEN_PREFIX: &str = "HIVE_SHELL_GUARD:";
 pub(crate) const SOCKET_ENV: &str = "HIVE_SHELL_GUARD_SOCKET";

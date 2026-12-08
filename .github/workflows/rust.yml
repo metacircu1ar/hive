@@ -186,6 +186,8 @@ jobs:
           export HIVE_NATIVE_CODEX="$RUNNER_TEMP/hive-native-codex/node_modules/.bin/codex"
           "$HIVE_NATIVE_CODEX" --version
           "$HIVE_TEST_RUNNER" env HIVE_NATIVE_CODEX="$HIVE_NATIVE_CODEX" cargo test --release --locked -p hive --test runtime native_sandbox::native_sandbox_acceptance_without_authentication -- --ignored --exact --nocapture
+          "$HIVE_TEST_RUNNER" env PATH="$RUNNER_TEMP/hive-native-codex/node_modules/.bin:$PATH" HIVE_NATIVE_CODEX=codex cargo test --release --locked -p hive --lib process::acp::terminal::policy::tests::real_shell_enforces_workspace_read_only_and_full_access -- --ignored --exact
+          "$HIVE_TEST_RUNNER" env PATH="$RUNNER_TEMP/hive-native-codex/node_modules/.bin:$PATH" HIVE_NATIVE_CODEX=codex cargo test --release --locked -p hive --test runtime antigravity::restricted_terminal_reaps_after_redirect_and_daemon_loss -- --ignored --exact
       - name: Real Claude native Linux sandbox prerequisites (no login or model)
         if: runner.os == 'Linux' && matrix.variant.name == 'hive'
         run: |

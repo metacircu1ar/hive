@@ -741,10 +741,36 @@ and registering a second profile name remain unavailable.
 Choose the sandbox at spawn or set it on the role. With `workspace-write`, an agent
 can read, create and edit ordinary files in its workspace. Hive protects project
 metadata such as `.git` and `.agents`. With `full-access`, file tools can also
-reach paths outside the workspace with the service user's permissions. Native shell
-commands are unavailable in all three modes. To run tests on an edit, run the
-checker in your terminal or delegate it to an agent with shell access.
-With `read-only`, use the separate `workspace-read` check for snapshot reads.
+reach paths outside the workspace with the service user's permissions.
+
+For shell work, the agent calls `mcp_hive_terminal` with a single command, for
+example `{"command":"python3 -B check.py"}`. Hive runs it in the agent’s workspace
+and returns its exit code, stdout and stderr. Each foreground call has a five-minute
+deadline. For each output stream Hive keeps up to 64 KiB. Longer output retains
+the first and last 32 KiB and sets the corresponding truncation flag.
+
+| Sandbox | Terminal access |
+| --- | --- |
+| `read-only` | After the `workspace-read` check passes, the agent can run a single approved read-only Git command such as `git status`. Individual native file reads still require human approval. |
+| `workspace-write` | Bash can run tests and modify ordinary workspace files. The OS sandbox restricts writes to the workspace, protects root repository metadata and disables network access. Start in the repository whose metadata needs protecting. |
+| `full-access` | Bash runs with the daemon user’s filesystem and network access. |
+
+The two restricted modes use the installed Codex CLI’s local `sandbox` command
+without a Codex login or model call. If Hive cannot locate this executable, it
+omits the terminal tool. If the OS sandbox cannot start, the command fails.
+With npm, use the default `codex` name for automatic native binary discovery,
+or point `--codex-bin` at the native executable. An explicit wrapper and its
+interpreter must run on the restricted system search path.
+Restricted commands use the workspace as their home and temporary directory and
+a system tool search path. A tool that creates a cache can leave it in the
+workspace. Keep Hive state outside the workspace. Hive checks ordinary workspace
+files for hard links into protected directories or outside the workspace and
+refuses the command if it finds one. Git metadata remains readable, including
+objects that local clones share by hard link. In a linked Git worktree, commands
+that need a Git directory outside the workspace can fail. Use a standalone clone
+when a restricted agent needs Git history.
+On Linux, this check requires kernel mount IDs and refuses nested mounts.
+Full-access commands inherit the service user’s home and tool search path.
 Supported operations include Hive messaging and delegation, interrupt, redirect
 and resuming the original native session when the provider supports it. A failed
 resume leaves the original conversation identity intact. In read-only mode, each native file read requires a human decision.

@@ -101,6 +101,12 @@ user. For a first setup, use a terminal where you can complete Google sign-in.
 This example gives the subscription profile the name `gemini-main`. The provider
 name in Hive is `antigravity`.
 
+To run project tests or other shell commands in a restricted agent, also install
+the Codex CLI for the service user. Hive uses its local OS sandbox without an
+OpenAI account. Set `--codex-bin /absolute/path/to/codex` on the daemon if the
+executable is outside its search path. Gemini file editing and full-access shell
+commands work independently of that executable.
+
 ```sh
 hivectl --agy-bin /absolute/path/to/agy setup --provider antigravity \
   --antigravity-profile gemini-main --login browser --no-services --no-comb

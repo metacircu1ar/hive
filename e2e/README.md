@@ -486,5 +486,9 @@ evidence; it neither clears admission nor proves cleanup of a currently running 
 
 `python3 e2e/run.py live gemini-edit --live --state-dir STATE` uses one existing
 `antigravity-main` subscription. It verifies hosted tools, starts one
-workspace-write agent in a scratch Git repository and checks the edited factorial
-function independently. The default selection is Gemini 4 Hydrogen at low effort. Use `--effort high` to select high effort.
+workspace-write agent in a scratch Git repository and asks it to fix a factorial
+function and run its Python checker through Hive’s terminal tool. It checks the
+actual terminal result against 22 cases and a fresh challenge digest, verifies
+the tracked diff, and runs an independent checker. Install the Codex CLI on the
+daemon host for the restricted shell. The default selection is Gemini 4 Hydrogen
+at low effort. Use `--effort high` to select high effort.

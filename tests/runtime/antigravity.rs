@@ -295,3 +295,61 @@ fn native_coding_permissions_follow_the_spawn_sandbox() {
     }
     h.shutdown();
 }
+
+#[test]
+fn terminal_command_reaps_after_redirect_and_after_daemon_loss() {
+    check_reap("full-access", None);
+}
+
+#[test]
+#[ignore = "requires real HIVE_NATIVE_CODEX; the Gemini provider is a mock"]
+fn restricted_terminal_reaps_after_redirect_and_daemon_loss() {
+    let runner = std::env::var_os("HIVE_NATIVE_CODEX").expect("HIVE_NATIVE_CODEX");
+    check_reap("workspace-write", Some(&runner));
+}
+
+fn check_reap(mode: &str, runner: Option<&std::ffi::OsStr>) {
+    use rustix::fs::{FlockOperation, flock};
+    for lose_daemon in [false, true] {
+        let mut h = Harness::builder(Provider::Antigravity).build();
+        if let Some(runner) = runner {
+            h.binary = runner.into();
+        }
+        let project = h.tmp.path().join("project");
+        fs::create_dir(&project).unwrap();
+        let lock = fs::File::create(project.join("terminal.lock")).unwrap();
+        h.start();
+        assert_eq!(verify(&h, "hosted-tools")["verified"], true);
+        let agent = h.spawned(json!({"op":"spawn","role":"gemini","cwd":project,"sandbox":mode,"body":"hold-terminal-command"}));
+        support::wait::wait_until(
+            support::wait::TEST_TIMEOUT,
+            support::wait::POLL_INTERVAL,
+            "foreground terminal lock",
+            || project.join("terminal-ready").exists().then_some(()),
+        );
+        assert_eq!(
+            flock(&lock, FlockOperation::NonBlockingLockExclusive),
+            Err(rustix::io::Errno::WOULDBLOCK)
+        );
+        if lose_daemon {
+            let mut daemon = h.daemon.take().unwrap();
+            daemon.kill().unwrap();
+            daemon.wait().unwrap();
+        } else {
+            redirect_held_tool(&h, &agent.agent_id);
+        }
+        support::wait::wait_until(
+            support::wait::TEST_TIMEOUT,
+            support::wait::POLL_INTERVAL,
+            "foreground process reaped",
+            || match flock(&lock, FlockOperation::NonBlockingLockExclusive) {
+                Ok(()) => Some(()),
+                Err(rustix::io::Errno::WOULDBLOCK) => None,
+                Err(error) => panic!("terminal lifetime observation failed: {error}"),
+            },
+        );
+        if !lose_daemon {
+            h.shutdown();
+        }
+    }
+}
