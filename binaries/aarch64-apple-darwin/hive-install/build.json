@@ -1,7 +1,7 @@
 {
   "binaries": {
     "hive-install": {
-      "bytes": 3375984,
+      "bytes": 3374080,
       "cargo_features": [],
       "cargo_profile": {
         "debug_assertions": false,
@@ -18,12 +18,12 @@
         "required_glibc": null,
         "required_macos": "11.0.0"
       },
-      "product_version": "0.2.0",
-      "sha256": "fb93174cf67bfacadc8ff2fef26a59dd98c737cd8014ccf31f761718d7f7c309",
-      "version": "hive-install 0.2.0"
+      "product_version": "0.2.1",
+      "sha256": "da51bc50b1f8d9eceb5a8bad0d4b6c369ebc6154daba210337520a219ea26ec5",
+      "version": "hive-install 0.2.1"
     }
   },
-  "build_seconds": 13.030383958001039,
+  "build_seconds": 5.790237125002022,
   "clean": false,
   "command": [
     "cargo",
@@ -950,9 +950,9 @@
   },
   "inputs": {
     "README.md": {
-      "bytes": 26627,
+      "bytes": 26438,
       "mode": 420,
-      "sha256": "b8a3a5e49980f463b5a280583883af7f1ab0e62954b419cb90ad58c1a27d6ca7"
+      "sha256": "6faba90842f673022ae0f12f7661fb85697540afe92d0cb65628a2275ac05b30"
     },
     "comb/README.md": {
       "bytes": 77368,
@@ -965,24 +965,24 @@
       "sha256": "41caa38b91ddba8b3e683e9f9a901efc36a65fd36f0d459a6a15456a0fc8527c"
     },
     "docs/cli-reference.md": {
-      "bytes": 171492,
+      "bytes": 174511,
       "mode": 420,
-      "sha256": "e419a7df9cf88137c3a4b015639061b2583a176e071a81aa08e1891460bc8e0c"
+      "sha256": "07f13a72383338034d82e05bb77c6deec6f94baeb7ec827d74a6a7329b806569"
     },
     "docs/compatibility.md": {
-      "bytes": 11538,
+      "bytes": 11603,
       "mode": 420,
-      "sha256": "5ae7f8d7225836f6ba8093f5568c12b8676c81a7a7ed5fe2f7407ed70f1bf35d"
+      "sha256": "58ff935efa4eb1d3db7b557a6643b3d59aaabc199f0ccf172fcce962e1c3b4f0"
     },
     "docs/platforms-and-installation.md": {
-      "bytes": 13950,
+      "bytes": 14057,
       "mode": 420,
-      "sha256": "d59f6a8e3c16c703aaf84d188122f7218bacc7144c98ca6f37c45cc638d84130"
+      "sha256": "4142dfc74aae54cf738b95b466fb7849227dea869bda79bcff15ad220b4b9a07"
     },
     "docs/setup.md": {
-      "bytes": 37216,
+      "bytes": 37890,
       "mode": 420,
-      "sha256": "831f9b8350d21e29b321dbda5b1147a2439522535d14304f1eda9340cfb76531"
+      "sha256": "892aafe86e4f073eabf5339bf406b631d9871a2f4e9c8bab6bf074cb3f0a6935"
     },
     "docs/terminal.md": {
       "bytes": 23269,
@@ -1035,9 +1035,9 @@
       "sha256": "f8927a1442c24608164b6148c7ad92964b84c0a7601be022eb2be86dc886289f"
     },
     "skills/hive/SKILL.md": {
-      "bytes": 20754,
+      "bytes": 20786,
       "mode": 420,
-      "sha256": "4c72bd5c10204ba569164b2e2d30fd8efe4f436586b3dedbc39e1647292ba358"
+      "sha256": "650eac57f94719c94c7100d1806415180eed363d457abe3ff8a07182cfe0c148"
     }
   },
   "notices_bytes": 2133879,
@@ -1046,9 +1046,9 @@
   "profile": "release",
   "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8",
   "source": {
-    "commit": "bb8648f32c8eaa9559c3690586f6eaf4de29a7a1",
+    "commit": "d8722be849b7ae80f8ab582d3b60e078c8f5542a",
     "dirty": false,
-    "tree_sha256": "f57affff4ed4ccb8d4a7ddf722ef51f40552858199c467dd23f3d35899c2ad9e"
+    "tree_sha256": "e79d1082645c2ff345bfdef439e4166c21fd4fa59b79421e9e3504885dea4f12"
   },
   "target": "aarch64-apple-darwin"
 }
