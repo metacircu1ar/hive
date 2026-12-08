@@ -769,7 +769,16 @@ refuses the command if it finds one. Git metadata remains readable, including
 objects that local clones share by hard link. In a linked Git worktree, commands
 that need a Git directory outside the workspace can fail. Use a standalone clone
 when a restricted agent needs Git history.
-On Linux, this check requires kernel mount IDs and refuses nested mounts.
+On Linux, restricted Bash requires kernel mount IDs, GNU `stat` and `find`,
+and util-linux `findmnt`. Hive refuses
+nested workspace mounts and checks the provider metadata mounts before running
+a workspace-write command. Use the official Codex distribution with bundled
+Bubblewrap on Ubuntu 22.04. A standalone installation needs a system Bubblewrap
+that supports `--argv0`. A command can write to temporary directories inside the
+Linux sandbox. Those writes disappear on exit unless the directory is part of
+the writable workspace. On cancellation or timeout, Hive gives the Linux sandbox
+helper one second to remove temporary mount targets before forcing it to exit.
+A forced exit or power loss can leave empty mount targets in the workspace.
 Full-access commands inherit the service user’s home and tool search path.
 Supported operations include Hive messaging and delegation, interrupt, redirect
 and resuming the original native session when the provider supports it. A failed

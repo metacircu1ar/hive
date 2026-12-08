@@ -317,6 +317,7 @@ fn check_reap(mode: &str, runner: Option<&std::ffi::OsStr>) {
         }
         let project = h.tmp.path().join("project");
         fs::create_dir(&project).unwrap();
+        fs::write(project.join(".mcp.json"), b"existing fixture").unwrap();
         let lock = fs::File::create(project.join("terminal.lock")).unwrap();
         h.start();
         assert_eq!(verify(&h, "hosted-tools")["verified"], true);
@@ -348,6 +349,25 @@ fn check_reap(mode: &str, runner: Option<&std::ffi::OsStr>) {
                 Err(error) => panic!("terminal lifetime observation failed: {error}"),
             },
         );
+        if cfg!(target_os = "linux") && runner.is_some() {
+            support::wait::wait_until(
+                support::wait::TEST_TIMEOUT,
+                support::wait::POLL_INTERVAL,
+                "native helper removed its temporary mount targets",
+                || {
+                    let mut names = fs::read_dir(&project)
+                        .unwrap()
+                        .map(|entry| entry.unwrap().file_name())
+                        .collect::<Vec<_>>();
+                    names.sort();
+                    (names == [".mcp.json", "terminal-ready", "terminal.lock"]).then_some(())
+                },
+            );
+            assert_eq!(
+                fs::read(project.join(".mcp.json")).unwrap(),
+                b"existing fixture"
+            );
+        }
         if !lose_daemon {
             h.shutdown();
         }

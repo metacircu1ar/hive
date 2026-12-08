@@ -106,6 +106,7 @@ fn supervise() -> io::Result<()> {
                     os::spawn,
                     &mut command,
                     finish_by.saturating_duration_since(Instant::now()),
+                    spec.cleanup_grace(),
                     &cancelled,
                 )
             })
