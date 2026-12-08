@@ -35,6 +35,34 @@ pub(super) fn graceful(
     // The caller retains the leader unreaped and always runs its forced guard.
     Ok(())
 }
+/// Keep the process-group identity pinned while native sandbox helpers retire.
+/// A CLI leader may exit on TERM before its helper unmounts workspace files.
+pub(super) fn terminal(
+    owner: &mut Guard,
+    stdout: ChildStdout,
+    mut stderr: Option<ChildStderr>,
+    grace: Duration,
+) -> Result<()> {
+    owner.exited()?;
+    let group = Pid::from_child(&owner.0);
+    for signal in [Signal::TERM, Signal::CONT] {
+        match process::kill_process_group(group, signal) {
+            Ok(()) => {}
+            Err(rustix::io::Errno::SRCH) => return Ok(()),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    let mut stdout = Some(stdout);
+    let deadline = Instant::now() + grace;
+    while Instant::now() < deadline {
+        drain(&mut stdout, "stdout");
+        drain(&mut stderr, "stderr");
+        std::thread::sleep(CAPTURE_POLL);
+    }
+    // Guard still owns the unreaped leader and performs the final kill/reap.
+    Ok(())
+}
+
 fn drain(stream: &mut Option<impl Read>, phase: &'static str) {
     if let Some(input) = stream
         && let Err(error) = discard(input)

@@ -211,23 +211,24 @@ fn capture_configured(
     timeout: Option<Duration>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Output> {
-    capture_streams(spawn, cmd, timeout, cancelled, false).map(|r| r.output)
+    capture_streams(spawn, cmd, timeout, cancelled, None).map(|r| r.output)
 }
 /// Capture human-readable terminal streams, retaining their head and tail on overflow.
 pub fn capture_terminal(
     spawn: Spawn,
     cmd: &mut Command,
     timeout: Duration,
+    cleanup_grace: Duration,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<TerminalOutput> {
-    capture_streams(spawn, cmd, Some(timeout), cancelled, true)
+    capture_streams(spawn, cmd, Some(timeout), cancelled, Some(cleanup_grace))
 }
 fn capture_streams(
     spawn: Spawn,
     cmd: &mut Command,
     timeout: Option<Duration>,
     cancelled: &dyn Fn() -> bool,
-    terminal: bool,
+    terminal_grace: Option<Duration>,
 ) -> Result<TerminalOutput> {
     if cancelled() {
         return Err(std::io::ErrorKind::Interrupted.into());
@@ -251,12 +252,38 @@ fn capture_streams(
     if let Some(stderr) = &stderr {
         nonblocking(stderr)?;
     }
+    let result = capture_until_exit(
+        &mut child,
+        (&mut stdout, &mut stderr),
+        timeout,
+        cancelled,
+        terminal_grace.is_some(),
+    );
+    if result.is_err()
+        && child.1 == Ownership::Owned
+        && let Some(grace) = terminal_grace.filter(|duration| !duration.is_zero())
+        && let Err(error) = cancellation::terminal(&mut child, stdout, stderr, grace)
+    {
+        tracing::error!(name: "setup.child_cancel_failed", phase = "terminal",
+            error = &error as &(dyn std::error::Error + 'static),
+            decision = "preserve_primary_failure");
+    }
+    result
+}
+
+fn capture_until_exit(
+    child: &mut Guard,
+    (stdout, stderr): (&mut ChildStdout, &mut Option<ChildStderr>),
+    timeout: Option<Duration>,
+    cancelled: &dyn Fn() -> bool,
+    terminal: bool,
+) -> Result<TerminalOutput> {
     let mut out = terminal::Capture::default();
     let mut err = terminal::Capture::default();
     let deadline = timeout.map(|t| Instant::now() + t);
     loop {
-        out.drain(&mut stdout, terminal)?;
-        if let Some(stderr) = &mut stderr {
+        out.drain(stdout, terminal)?;
+        if let Some(stderr) = stderr {
             err.drain(stderr, terminal)?;
         }
         if cancelled() {
@@ -269,8 +296,8 @@ fn capture_streams(
         if exited {
             child.kill_group()?;
             loop {
-                let more_out = out.drain(&mut stdout, terminal)?;
-                let more_err = if let Some(stderr) = &mut stderr {
+                let more_out = out.drain(stdout, terminal)?;
+                let more_err = if let Some(stderr) = stderr {
                     err.drain(stderr, terminal)?
                 } else {
                     false

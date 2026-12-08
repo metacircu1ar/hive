@@ -89,6 +89,7 @@ mod tests {
             std::process::Command::spawn,
             &mut cmd,
             std::time::Duration::from_secs(5),
+            std::time::Duration::ZERO,
             &|| false,
         )
         .unwrap();
