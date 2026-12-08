@@ -180,7 +180,7 @@ The installer downloads the selected archives, its helper and the checksums from
 the release, and verifies them before changing anything:
 
 ```sh
-HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.0
+HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.1
 curl -fsSLO "$HIVE_RELEASE/install.sh"
 sh install.sh --from "$HIVE_RELEASE" --prefix "$HOME/.local"
 # Add standalone Comb:
@@ -192,8 +192,8 @@ hivectl --version
 comb --version
 ```
 
-These commands pin release 0.2.0. For another published version, change
-`download/v0.2.0` to its tag. GitHub’s `latest/download` endpoint selects the latest
+These commands pin release 0.2.1. For another published version, change
+`download/v0.2.1` to its tag. GitHub’s `latest/download` endpoint selects the latest
 stable release. `--from` also accepts a local directory holding a release set:
 `install.sh`, the archives, `hive-install-<target>` and `SHA256SUMS`. Omitting
 `--from` uses the directory containing `install.sh`; a piped script requires an

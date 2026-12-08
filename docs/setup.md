@@ -14,7 +14,7 @@ is that release URL; it can also be a local directory holding a downloaded
 release:
 
 ```sh
-HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.0
+HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.1
 curl -fsSLO "$HIVE_RELEASE/install.sh"
 # Hive; the wizard asks for provider, login and model choices.
 sh install.sh --from "$HIVE_RELEASE"
@@ -417,7 +417,7 @@ Do not start a second manual instance over an owned running service.
 
 ## Upgrade and uninstall
 
-**Upgrading an existing Hive 0.1.0 service to 0.2.0** requires an offline state
+**Upgrading an existing Hive 0.1.0 service to 0.2.x** requires an offline state
 upgrade. Use the original configuration, state directory, prefix and variant for
 each command. For service and daemon commands with custom paths, pass `--config`
 and `--state-dir` before the subcommand. For `state upgrade`, pass only
@@ -425,16 +425,16 @@ and `--state-dir` before the subcommand. For `state upgrade`, pass only
 
 1. With the old executable, run `hivectl service stop` for each owned Hive
    service. For manually started daemons, run `hivectl daemon stop`.
-2. Run the 0.2.0 installer with `--no-setup`, for example
+2. Run the 0.2.1 installer with `--no-setup`, for example
    `sh install.sh --from "$HIVE_RELEASE" --no-setup`. Include your original
    `--prefix`, `--comb` or `--core` selection as appropriate.
-3. With the installed 0.2.0 executable, run `hivectl state upgrade --dry-run`,
+3. With the installed 0.2.1 executable, run `hivectl state upgrade --dry-run`,
    then `hivectl state upgrade` for each state directory. Hive retains a backup.
 4. Run `hivectl service start` for each previously running service. Confirm it
    with `hivectl daemon status`. For a manual daemon use `hivectl daemon start`.
    Run `hivectl setup` if you want to change your setup.
 
-For an upgrade that already uses the current state format, re-run the installer
+For a 0.2.0 to 0.2.1 upgrade, both releases use the same state format. Re-run the installer
 with the desired archives/variants. It stages and validates
 binaries before stopping affected owned services, then switches to the new
 programs. Only services that were loaded before upgrade restart automatically;

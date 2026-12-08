@@ -74,7 +74,7 @@ Install Hive for macOS Apple Silicon or Linux arm64. Linux x86_64 archives are
 experimental while notebook acceptance is pending:
 
 ```sh
-HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.0
+HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.1
 curl -fsSLO "$HIVE_RELEASE/install.sh"
 sh install.sh --from "$HIVE_RELEASE" --prefix "$HOME/.local" --comb
 # Core Hive plus standalone Comb:
@@ -136,7 +136,7 @@ batch targeting a held agent is rejected atomically.
 Install the current release with `curl` and follow the setup wizard:
 
 ```sh
-HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.0
+HIVE_RELEASE=https://github.com/metacircu1ar/hive/releases/download/v0.2.1
 curl -fsSLO "$HIVE_RELEASE/install.sh"
 sh install.sh --from "$HIVE_RELEASE" --comb
 export PATH="$HOME/.local/bin:$PATH"

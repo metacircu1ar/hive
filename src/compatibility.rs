@@ -20,6 +20,11 @@ pub const STATE: Entry = Entry {
             number: 2,
             fingerprint: "212432b13ae7cb63f993ba2d1bf780d198546eb2acf6173456057e88cd5cce2d",
         },
+        Released {
+            product_version: "0.2.1",
+            number: 2,
+            fingerprint: "212432b13ae7cb63f993ba2d1bf780d198546eb2acf6173456057e88cd5cce2d",
+        },
     ],
 };
 pub const SHELL: Entry = Entry {
@@ -38,6 +43,11 @@ pub const SHELL: Entry = Entry {
             number: 1,
             fingerprint: "b7f35d9daff4bed6b351e83d1ebd9213bbe7594aa04b2591beb2216f37539bc7",
         },
+        Released {
+            product_version: "0.2.1",
+            number: 1,
+            fingerprint: "b7f35d9daff4bed6b351e83d1ebd9213bbe7594aa04b2591beb2216f37539bc7",
+        },
     ],
 };
 pub const CONTROL: Entry = Entry {
@@ -53,6 +63,11 @@ pub const CONTROL: Entry = Entry {
         },
         Released {
             product_version: "0.2.0",
+            number: 2,
+            fingerprint: "ffaafcff4f5c0ef4f3a6de9621aad24bb721ffd682d18d29f81f940f1e37c255",
+        },
+        Released {
+            product_version: "0.2.1",
             number: 2,
             fingerprint: "ffaafcff4f5c0ef4f3a6de9621aad24bb721ffd682d18d29f81f940f1e37c255",
         },
@@ -121,6 +136,11 @@ pub const AGENT_CATALOG: Entry = Entry {
             number: 2,
             fingerprint: "0912e0990d38dd63cd5d0a5dd7b904bb1f691d4ed22ee3b265ec6b3268deb1d4",
         },
+        Released {
+            product_version: "0.2.1",
+            number: 2,
+            fingerprint: "0912e0990d38dd63cd5d0a5dd7b904bb1f691d4ed22ee3b265ec6b3268deb1d4",
+        },
     ],
 };
 pub const CONTROL_PROTOCOL: u32 = CONTROL.current;
@@ -142,6 +162,11 @@ pub const COLLECTOR: Entry = Entry {
             number: 1,
             fingerprint: "bfaa8c1d7ddf988855254f748d66bd424f05528a4a7cc5cace04fd0f341dafd0",
         },
+        Released {
+            product_version: "0.2.1",
+            number: 1,
+            fingerprint: "bfaa8c1d7ddf988855254f748d66bd424f05528a4a7cc5cace04fd0f341dafd0",
+        },
     ],
 };
 pub const CONTROLLER_EXPORT: Entry = Entry {
@@ -157,6 +182,11 @@ pub const CONTROLLER_EXPORT: Entry = Entry {
         },
         Released {
             product_version: "0.2.0",
+            number: 1,
+            fingerprint: "be049fa30c3c9d4f1da820300c53edf260be6f08bcc7ca3639ce7953b75f28a3",
+        },
+        Released {
+            product_version: "0.2.1",
             number: 1,
             fingerprint: "be049fa30c3c9d4f1da820300c53edf260be6f08bcc7ca3639ce7953b75f28a3",
         },

@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "comb"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "atomic-fs",
  "chrono",
@@ -740,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "comb-protocol"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "clap",
@@ -1482,7 +1482,7 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "hive"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "atomic-fs",
  "base64 0.23.1",
@@ -1522,7 +1522,7 @@ dependencies = [
 
 [[package]]
 name = "hive-input"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "clap",
  "serde",
@@ -1532,7 +1532,7 @@ dependencies = [
 
 [[package]]
 name = "hive-install"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "atomic-fs",
  "clap",
@@ -1553,7 +1553,7 @@ dependencies = [
 
 [[package]]
 name = "hive-log"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "atomic-fs",
  "log",
@@ -1568,7 +1568,7 @@ dependencies = [
 
 [[package]]
 name = "hive-setup-support"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "atomic-fs",
  "clap",

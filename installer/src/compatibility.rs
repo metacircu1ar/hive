@@ -16,6 +16,11 @@ pub const INSTALLATION: Entry = Entry {
             number: 1,
             fingerprint: "5761297838abf942402b73326eca91af2faea4b145fcbed7cd6353d5522f0288",
         },
+        Released {
+            product_version: "0.2.1",
+            number: 1,
+            fingerprint: "5761297838abf942402b73326eca91af2faea4b145fcbed7cd6353d5522f0288",
+        },
     ],
 };
 #[cfg(test)]

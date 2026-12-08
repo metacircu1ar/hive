@@ -23,7 +23,7 @@ default-members = [".", "comb", "comb-protocol"]
 resolver = "3"
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 
 [features]
 default = ["comb"]

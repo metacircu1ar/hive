@@ -17,6 +17,11 @@ pub const CONNECTION: Entry = Entry {
             number: 1,
             fingerprint: "2326c35b7442f7d784ddc3b1abfabb8275615293fac787bf859bce5eba3a33b9",
         },
+        Released {
+            product_version: "0.2.1",
+            number: 1,
+            fingerprint: "2326c35b7442f7d784ddc3b1abfabb8275615293fac787bf859bce5eba3a33b9",
+        },
     ],
 };
 pub const SERVICE: Entry = Entry {
@@ -32,6 +37,11 @@ pub const SERVICE: Entry = Entry {
         },
         Released {
             product_version: "0.2.0",
+            number: 1,
+            fingerprint: "eca2cb910ba2387b1b3600c79c3da6a5b928de69a62f95d6a07c2f1f566b65cc",
+        },
+        Released {
+            product_version: "0.2.1",
             number: 1,
             fingerprint: "eca2cb910ba2387b1b3600c79c3da6a5b928de69a62f95d6a07c2f1f566b65cc",
         },

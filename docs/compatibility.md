@@ -17,7 +17,7 @@ executable bytes. Feature suffixes remain visible in `--version` output.
 
 The JSON also reports owned `formats` and `shared_formats`, including each
 format's current number, supported range and declared-release fingerprints.
-The lists cover 0.1.0 and 0.2.0. Hive 0.2.0 declares format 2 for the agent
+The lists cover 0.1.0, 0.2.0 and 0.2.1. The two 0.2 releases use identical formats and protocols. Hive 0.2.0 declares format 2 for the agent
 state, control protocol and agent tool catalog. The other formats remain at 1.
 State roots have a required `format`
 marker; the runtime database also carries its application identity and format.
