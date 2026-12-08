@@ -2,7 +2,7 @@
 name: hive
 description: Coordinate a team of persistent coding agents through Hive. Use when a task calls for Hive delegation, reviews, messaging, conversation branching, human questions, or management of Hive agents.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
   hive-agent-catalog: "2"
 ---
 
